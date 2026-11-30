@@ -5,6 +5,7 @@ import { filterGames, unifyEntries } from '@/lib/library/query';
 import { STORES, STORE_LABEL, parseStore } from '@/lib/library/stores';
 import { getMessages } from '@/i18n/server';
 import { SyncButton } from './sync-button';
+import { DeleteAccountButton } from './delete-account';
 
 type Search = { q?: string; loja?: string };
 
@@ -95,6 +96,10 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           ))}
         </ul>
       )}
+
+      <footer className="mt-16 border-t border-line pt-6">
+        <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} />
+      </footer>
     </main>
   );
 }
