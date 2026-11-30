@@ -4,6 +4,7 @@ import { fetchSteamProfile } from '@/lib/steam/profile';
 import { appUrl, steamApiKey } from '@/lib/env';
 import { db } from '@/lib/db';
 import { getSession } from '@/lib/session';
+import { runSteamSync } from '@/lib/sync/run-steam-sync';
 
 export async function GET(req: NextRequest) {
   const steamId = await verifySteamAssertion(req.nextUrl.searchParams, fetch);
@@ -15,6 +16,9 @@ export async function GET(req: NextRequest) {
     create: { steamId, ...profile },
     update: profile,
   });
+
+  const firstSync = await db.storeSync.findUnique({ where: { userId_store: { userId: user.id, store: 'STEAM' } } });
+  if (!firstSync) await runSteamSync(user.id);
 
   const session = await getSession();
   session.userId = user.id;
