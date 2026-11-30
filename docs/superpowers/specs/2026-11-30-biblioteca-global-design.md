@@ -65,4 +65,4 @@ Guardamos: conta, SteamID e, por jogo, nome, loja, id na loja, vínculo IGDB. O 
 Next.js + TypeScript, PostgreSQL, login Steam via OpenID; extensão em TypeScript (Manifest V3); IGDB;
 Vercel + Postgres gerenciado. Ordem: site com Steam → extensão GOG → Epic → Amazon.
 
-Em aberto: site só em português ou também em inglês no lançamento.
+Idiomas: português e inglês desde o lançamento (decidido por Igor em 2026-11-30).

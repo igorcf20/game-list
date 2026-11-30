@@ -20,7 +20,7 @@
 - Cada loja mostra a data da última sincronização e um aviso quando falhou.
 - Steam sincroniza sozinha uma vez por dia.
 - O usuário pode apagar a conta e todos os dados.
-- Textos da interface em português do Brasil.
+- Interface em português do Brasil (`pt`) e inglês (`en`). Idioma: cookie `lang` se existir, senão `Accept-Language` (começa com `pt` → `pt`, senão `en`). Todo texto visível vem de `src/i18n/messages.ts`.
 - Variáveis de ambiente: `DATABASE_URL`, `STEAM_API_KEY`, `SESSION_SECRET` (≥ 32 caracteres), `APP_URL`, `CRON_SECRET`.
 
 ## Review Focus
@@ -44,6 +44,8 @@ src/lib/steam/openid.ts         login Steam OpenID
 src/lib/steam/library.ts        Steam Web API GetOwnedGames
 src/lib/sync/steam-sync.ts      grava biblioteca Steam no banco
 src/lib/library/query.ts        monta a lista unificada + filtro
+src/i18n/messages.ts            textos pt e en
+src/i18n/locale.ts              escolhe o idioma
 src/app/page.tsx                página inicial (Entrar com Steam)
 src/app/biblioteca/page.tsx     lista unificada
 src/app/api/auth/steam/route.ts            redireciona para a Steam
@@ -248,8 +250,8 @@ test('não mexe em entradas de outras lojas', async () => { /* LibraryEntry GOG 
 ### Task 5: Página da biblioteca unificada
 
 **Files:**
-- Create: `src/lib/library/query.ts`, `src/app/biblioteca/page.tsx` (+ componentes em `src/app/biblioteca/`), `src/app/page.tsx`
-- Test: `tests/lib/library/query.test.ts`
+- Create: `src/lib/library/query.ts`, `src/i18n/messages.ts`, `src/i18n/locale.ts`, `src/app/biblioteca/page.tsx` (+ componentes em `src/app/biblioteca/`), `src/app/page.tsx`
+- Test: `tests/lib/library/query.test.ts`, `tests/i18n/locale.test.ts`
 
 **Interfaces:**
 - Consumes: `LibraryEntry`, `StoreSync`, `requireUser`, `normalizeTitle`
@@ -257,6 +259,7 @@ test('não mexe em entradas de outras lojas', async () => { /* LibraryEntry GOG 
   - `type UnifiedGame = { key: string; title: string; coverUrl: string | null; stores: Store[] }`
   - `unifyEntries(entries: LibraryEntry[]): UnifiedGame[]` — agrupa por `normalizedTitle`, ordena por título
   - `filterGames(games: UnifiedGame[], opts: { query?: string; store?: Store }): UnifiedGame[]`
+  - `type Locale = 'pt' | 'en'`; `messages: Record<Locale, Messages>` (mesmas chaves nos dois); `pickLocale(cookie: string | undefined, acceptLanguage: string | null): Locale`
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -271,6 +274,15 @@ test('busca ignora caixa e acento', () => {
 });
 test('filtro por loja', () => { /* 2 jogos, um só GOG → store 'STEAM' devolve 1 */ });
 test('lista vazia não quebra', () => { expect(unifyEntries([])).toEqual([]); });
+// tests/i18n/locale.test.ts
+test('cookie vence o navegador', () => { expect(pickLocale('en', 'pt-BR,pt;q=0.9')).toBe('en'); });
+test('navegador em português vira pt', () => { expect(pickLocale(undefined, 'pt-BR,pt;q=0.9')).toBe('pt'); });
+test('outros idiomas e ausência viram en', () => {
+  expect(pickLocale(undefined, 'fr-FR')).toBe('en'); expect(pickLocale(undefined, null)).toBe('en');
+});
+test('pt e en têm as mesmas chaves', () => {
+  expect(Object.keys(messages.en).sort()).toEqual(Object.keys(messages.pt).sort());
+});
 ```
 
 - [ ] **Step 2: Rodar e ver falhar** → FAIL
@@ -279,11 +291,11 @@ test('lista vazia não quebra', () => { expect(unifyEntries([])).toEqual([]); })
 
 - [ ] **Step 4: Implementar as páginas.**
   - `/`: título, uma frase explicando o site, botão "Entrar com Steam" (link para `/api/auth/steam`); com sessão, redireciona para `/biblioteca`; mostra erro se `?erro=login`.
-  - `/biblioteca`: grade de capas com título e selos de loja; campo de busca e filtro por loja via `searchParams` (`?q=`, `?loja=`); barra por loja com "Sincronizado em <data>" ou aviso. Textos fixos:
-    - PRIVATE: "Seu perfil Steam está com os jogos ocultos. Em Steam → Perfil → Editar perfil → Privacidade, deixe "Detalhes de jogos" como Público e sincronize de novo."
-    - ERROR: "Não conseguimos sincronizar a Steam agora. Mostramos a última lista salva."
-    - Lista vazia: "Nenhum jogo encontrado."
-  - Botão "Sincronizar Steam" (chama `POST /api/sync/steam` e recarrega), botão "Sair".
+  - `/biblioteca`: grade de capas com título e selos de loja; campo de busca e filtro por loja via `searchParams` (`?q=`, `?loja=`); barra por loja com "Sincronizado em <data>" (data no formato do idioma) ou aviso. Textos fixos (pt / en):
+    - PRIVATE: "Seu perfil Steam está com os jogos ocultos. Em Steam → Perfil → Editar perfil → Privacidade, deixe "Detalhes de jogos" como Público e sincronize de novo." / "Your Steam profile hides your games. In Steam → Profile → Edit Profile → Privacy Settings, set "Game details" to Public and sync again."
+    - ERROR: "Não conseguimos sincronizar a Steam agora. Mostramos a última lista salva." / "We couldn't sync Steam right now. Showing your last saved list."
+    - Lista vazia: "Nenhum jogo encontrado." / "No games found."
+  - Botão "Sincronizar Steam" (chama `POST /api/sync/steam` e recarrega), botão "Sair", e seletor PT | EN no topo que grava o cookie `lang`.
 
 - [ ] **Step 5: Rodar** `npm test` e `npm run build` → PASS e build sem erros. Abrir `/biblioteca` localmente com dados semeados e conferir aviso PRIVATE, busca e filtro.
 
