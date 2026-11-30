@@ -56,3 +56,9 @@ model StoreSync {
 
   @@id([userId, store])
 }
+
+/// Nonces de login Steam já usados, para impedir que uma resposta seja reaproveitada.
+model OpenIdNonce {
+  nonce  String   @id
+  usedAt DateTime @default(now())
+}

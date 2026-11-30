@@ -3,8 +3,12 @@ import { db } from '@/lib/db';
 import type { SteamLibraryResult } from '@/lib/steam/library';
 import { syncSteamLibrary } from '@/lib/sync/steam-sync';
 
-const MAX_USERS_PER_RUN = 200;
-const DAY_MS = 24 * 3600_000;
+// Margem abaixo de 24 h: a rodada diária pega quem foi sincronizado na rodada de ontem,
+// mesmo que tenha sido alguns segundos depois do horário.
+const STALE_AFTER_MS = 20 * 3600_000;
+// Tempo de trabalho por execução, abaixo do maxDuration (300 s) da rota.
+const DEFAULT_BUDGET_MS = 240_000;
+const CONCURRENCY = 5;
 
 export function isCronAuthorized(authorization: string | null): boolean {
   const secret = process.env.CRON_SECRET;
@@ -14,32 +18,39 @@ export function isCronAuthorized(authorization: string | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Sincroniza a Steam de quem está há mais de 24 h sem sincronizar (ou nunca sincronizou). */
+/**
+ * Sincroniza a Steam de quem nunca sincronizou e de quem está há mais de 20 h sem sincronizar,
+ * os mais atrasados primeiro, até acabar a lista ou o tempo da rodada.
+ */
 export async function runDailySteamSync(
   fetchLibrary: (steamId: string) => Promise<SteamLibraryResult>,
   now: Date,
+  opts: { budgetMs?: number; clock?: () => number } = {},
 ): Promise<{ synced: number }> {
-  const cutoff = new Date(now.getTime() - DAY_MS);
-  const never = await db.user.findMany({
-    where: { syncs: { none: { store: 'STEAM' } } },
-    select: { id: true },
-    take: MAX_USERS_PER_RUN,
-  });
+  const clock = opts.clock ?? Date.now;
+  const deadline = clock() + (opts.budgetMs ?? DEFAULT_BUDGET_MS);
+  const cutoff = new Date(now.getTime() - STALE_AFTER_MS);
+
+  const never = await db.user.findMany({ where: { syncs: { none: { store: 'STEAM' } } }, select: { id: true } });
   const stale = await db.storeSync.findMany({
     where: { store: 'STEAM', lastSyncedAt: { lt: cutoff } },
     orderBy: { lastSyncedAt: 'asc' },
     select: { userId: true },
-    take: MAX_USERS_PER_RUN - never.length,
   });
+  const queue = [...never.map((u) => u.id), ...stale.map((s) => s.userId)];
 
   let synced = 0;
-  for (const userId of [...never.map((u) => u.id), ...stale.map((s) => s.userId)]) {
-    try {
-      await syncSteamLibrary(userId, fetchLibrary);
-      synced += 1;
-    } catch (err) {
-      console.error('steam daily sync failed', userId, err);
+  const worker = async () => {
+    while (queue.length > 0 && clock() < deadline) {
+      const userId = queue.shift()!;
+      try {
+        await syncSteamLibrary(userId, fetchLibrary);
+        synced += 1;
+      } catch (err) {
+        console.error('steam daily sync failed', userId, err);
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return { synced };
 }

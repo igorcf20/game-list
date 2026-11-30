@@ -37,7 +37,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <SyncButton label={t.syncSteam} busyLabel={t.syncing} />
+          <SyncButton label={t.syncSteam} busyLabel={t.syncing} errorLabel={t.syncFailed} />
           <form action="/api/auth/logout" method="post">
             <button className="rounded-md px-3 py-2 text-sm text-muted hover:text-foreground">{t.signOut}</button>
           </form>

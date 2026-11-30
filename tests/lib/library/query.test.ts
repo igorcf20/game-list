@@ -49,3 +49,10 @@ test('lista vazia não quebra', () => {
   expect(unifyEntries([])).toEqual([]);
   expect(filterGames([], { query: 'x', store: 'GOG' })).toEqual([]);
 });
+
+test('dois jogos da mesma loja com o mesmo nome não somem', () => {
+  const g = unifyEntries([entry('STEAM', 'Prey'), entry('STEAM', 'Prey'), entry('GOG', 'Prey')]);
+  expect(g).toHaveLength(2);
+  expect(g.flatMap((x) => x.stores).sort()).toEqual(['GOG', 'STEAM', 'STEAM']);
+  expect(new Set(g.map((x) => x.key)).size).toBe(2);
+});

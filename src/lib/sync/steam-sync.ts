@@ -1,7 +1,7 @@
-import type { SyncStatus } from '@prisma/client';
+import { Prisma, type SyncStatus } from '@prisma/client';
 import { db } from '@/lib/db';
 import { normalizeTitle } from '@/lib/titles';
-import type { SteamLibraryResult } from '@/lib/steam/library';
+import type { SteamGame, SteamLibraryResult } from '@/lib/steam/library';
 
 const BATCH = 1000;
 
@@ -18,18 +18,32 @@ export async function syncSteamLibrary(
   const now = new Date();
 
   if (result.status !== 'OK') {
-    const gameCount = await db.libraryEntry.count({ where: { userId, store: 'STEAM' } });
-    const lastError = result.status === 'ERROR' ? result.error : null;
-    await db.storeSync.upsert({
-      where: { userId_store: { userId, store: 'STEAM' } },
-      create: { userId, store: 'STEAM', status: result.status, lastSyncedAt: now, lastError, gameCount },
-      update: { status: result.status, lastSyncedAt: now, lastError, gameCount },
-    });
-    return { status: result.status, gameCount };
+    return recordFailure(userId, result.status, result.status === 'ERROR' ? result.error : null, now);
   }
 
   const incoming = new Map(result.games.map((g) => [String(g.appId), g]));
 
+  try {
+    await writeLibrary(userId, incoming, now);
+  } catch (err) {
+    console.error('steam sync write failed', userId, err);
+    return recordFailure(userId, 'ERROR', err instanceof Error ? err.message.slice(0, 500) : String(err), now);
+  }
+
+  return { status: 'OK', gameCount: incoming.size };
+}
+
+async function recordFailure(userId: string, status: 'PRIVATE' | 'ERROR', lastError: string | null, now: Date) {
+  const gameCount = await db.libraryEntry.count({ where: { userId, store: 'STEAM' } });
+  await db.storeSync.upsert({
+    where: { userId_store: { userId, store: 'STEAM' } },
+    create: { userId, store: 'STEAM', status, lastSyncedAt: now, lastError, gameCount },
+    update: { status, lastSyncedAt: now, lastError, gameCount },
+  });
+  return { status, gameCount };
+}
+
+async function writeLibrary(userId: string, incoming: Map<string, SteamGame>, now: Date) {
   await db.$transaction(
     async (tx) => {
       const existing = await tx.libraryEntry.findMany({
@@ -43,14 +57,19 @@ export async function syncSteamLibrary(
         await tx.libraryEntry.deleteMany({ where: { id: { in: removed.slice(i, i + BATCH) } } });
       }
 
-      for (const e of existing) {
+      const changed = existing.flatMap((e) => {
         const g = incoming.get(e.storeGameId);
-        if (g && (g.title !== e.title || g.coverUrl !== e.coverUrl)) {
-          await tx.libraryEntry.update({
-            where: { id: e.id },
-            data: { title: g.title, normalizedTitle: normalizeTitle(g.title), coverUrl: g.coverUrl },
-          });
-        }
+        return g && (g.title !== e.title || g.coverUrl !== e.coverUrl) ? [{ id: e.id, ...g }] : [];
+      });
+      for (let i = 0; i < changed.length; i += BATCH) {
+        const rows = changed
+          .slice(i, i + BATCH)
+          .map((c) => Prisma.sql`(${c.id}, ${c.title}, ${normalizeTitle(c.title)}, ${c.coverUrl})`);
+        await tx.$executeRaw`
+          UPDATE "LibraryEntry" AS e
+          SET "title" = v.title, "normalizedTitle" = v.normalized, "coverUrl" = v.cover
+          FROM (VALUES ${Prisma.join(rows)}) AS v(id, title, normalized, cover)
+          WHERE e."id" = v.id`;
       }
 
       const added = [...incoming.entries()].filter(([id]) => !existingIds.has(id));
@@ -76,6 +95,4 @@ export async function syncSteamLibrary(
     },
     { timeout: 30_000 },
   );
-
-  return { status: 'OK', gameCount: incoming.size };
 }

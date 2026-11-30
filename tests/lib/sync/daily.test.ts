@@ -34,7 +34,16 @@ test('cron sincroniza só quem não sincroniza há mais de 24 h, e quem nunca si
   expect(r).toEqual({ synced: 2 });
 });
 
-test('cron processa no máximo 200 usuários, os mais antigos primeiro', async () => {
+test('quem sincronizou há 23 h 59 min entra na rodada do dia seguinte', async () => {
+  const now = new Date('2026-12-01T06:00:00Z');
+  const u = await makeUser('1');
+  await db.storeSync.create({
+    data: { userId: u.id, store: 'STEAM', status: 'OK', lastSyncedAt: new Date(+now - 24 * HOUR + 60_000), gameCount: 0 },
+  });
+  expect(await runDailySteamSync(async () => ({ status: 'OK', games: [] }), now)).toEqual({ synced: 1 });
+});
+
+test('cron não tem teto fixo de usuários: 205 atrasados são todos sincronizados, os mais antigos primeiro', async () => {
   const now = new Date('2026-12-01T06:00:00Z');
   for (let i = 0; i < 205; i++) {
     const u = await makeUser(String(1000 + i));
@@ -47,10 +56,21 @@ test('cron processa no máximo 200 usuários, os mais antigos primeiro', async (
     seen.push(steamId);
     return { status: 'OK', games: [] };
   }, now);
-  expect(seen).toHaveLength(200);
+  expect(seen).toHaveLength(205);
   expect(seen[0]).toBe('1204');
-  expect(seen).not.toContain('1000');
 }, 30_000);
+
+test('para quando o tempo da rodada acaba', async () => {
+  await makeUser('1');
+  await makeUser('2');
+  let t = 0;
+  const r = await runDailySteamSync(
+    async () => ({ status: 'OK', games: [] }),
+    new Date(),
+    { budgetMs: 100, clock: () => (t += 80) },
+  );
+  expect(r).toEqual({ synced: 1 });
+});
 
 test('falha de um usuário não interrompe os outros', async () => {
   await makeUser('1');

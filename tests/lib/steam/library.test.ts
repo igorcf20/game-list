@@ -58,3 +58,9 @@ test('jogo sem nome usa App <id>', async () => {
   const r = await fetchSteamOwnedGames('765', 'KEY', ok({ response: { game_count: 1, games: [{ appid: 9 }] } }));
   expect(r).toMatchObject({ status: 'OK', games: [{ appId: 9, title: 'App 9' }] });
 });
+
+test('a chamada à Steam tem tempo limite', async () => {
+  const f = ok({ response: { game_count: 0 } });
+  await fetchSteamOwnedGames('765', 'KEY', f);
+  expect(f.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+});

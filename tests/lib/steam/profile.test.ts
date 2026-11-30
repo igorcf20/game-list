@@ -15,3 +15,9 @@ test('falha na API não impede o login: usa o SteamID como nome', async () => {
   const fetchFn = vi.fn().mockResolvedValue(new Response('', { status: 500 }));
   expect(await fetchSteamProfile('765', 'KEY', fetchFn)).toEqual({ displayName: '765', avatarUrl: null });
 });
+
+test('a chamada de perfil tem tempo limite', async () => {
+  const fetchFn = vi.fn().mockResolvedValue(Response.json({ response: { players: [] } }));
+  await fetchSteamProfile('1', 'KEY', fetchFn);
+  expect(fetchFn.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+});

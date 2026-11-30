@@ -2,6 +2,10 @@ import { buildSteamLoginUrl, verifySteamAssertion } from '@/lib/steam/openid';
 
 const STEAM_ID = '76561197960435530';
 
+const RETURN_TO = 'https://app/api/auth/steam/callback';
+const NOW = new Date('2026-11-30T00:01:00Z');
+const opts = { returnTo: RETURN_TO, now: NOW };
+
 function assertion(claimedId = `https://steamcommunity.com/openid/id/${STEAM_ID}`) {
   return new URLSearchParams({
     'openid.ns': 'http://specs.openid.net/auth/2.0',
@@ -31,7 +35,7 @@ test('URL de login aponta para a Steam com identifier_select', () => {
 
 test('aceita asserção válida e devolve o SteamID', async () => {
   const fetchFn = reply('ns:http://specs.openid.net/auth/2.0\nis_valid:true\n');
-  expect(await verifySteamAssertion(assertion(), fetchFn)).toBe(STEAM_ID);
+  expect(await verifySteamAssertion(assertion(), fetchFn, opts)).toBe(STEAM_ID);
   const [url, init] = fetchFn.mock.calls[0];
   expect(url).toBe('https://steamcommunity.com/openid/login');
   expect(init.method).toBe('POST');
@@ -41,12 +45,12 @@ test('aceita asserção válida e devolve o SteamID', async () => {
 
 test('recusa is_valid:false', async () => {
   const fetchFn = reply('ns:http://specs.openid.net/auth/2.0\nis_valid:false\n');
-  expect(await verifySteamAssertion(assertion(), fetchFn)).toBeNull();
+  expect(await verifySteamAssertion(assertion(), fetchFn, opts)).toBeNull();
 });
 
 test('recusa claimed_id de outro domínio sem chamar a Steam', async () => {
   const fetchFn = reply('is_valid:true\n');
-  expect(await verifySteamAssertion(assertion(`https://evil.example/openid/id/${STEAM_ID}`), fetchFn)).toBeNull();
+  expect(await verifySteamAssertion(assertion(`https://evil.example/openid/id/${STEAM_ID}`), fetchFn, opts)).toBeNull();
   expect(fetchFn).not.toHaveBeenCalled();
 });
 
@@ -54,11 +58,35 @@ test('recusa quando o modo não é id_res', async () => {
   const p = assertion();
   p.set('openid.mode', 'cancel');
   const fetchFn = reply('is_valid:true\n');
-  expect(await verifySteamAssertion(p, fetchFn)).toBeNull();
+  expect(await verifySteamAssertion(p, fetchFn, opts)).toBeNull();
   expect(fetchFn).not.toHaveBeenCalled();
 });
 
 test('erro de rede na verificação recusa o login', async () => {
   const fetchFn = vi.fn().mockRejectedValue(new Error('offline'));
-  expect(await verifySteamAssertion(assertion(), fetchFn)).toBeNull();
+  expect(await verifySteamAssertion(assertion(), fetchFn, opts)).toBeNull();
+});
+
+describe('recusa asserções de outro site ou reaproveitadas, sem chamar a Steam', () => {
+  const cases: [string, (p: URLSearchParams) => void][] = [
+    ['return_to de outro site', (p) => p.set('openid.return_to', 'https://evil.example/api/auth/steam/callback')],
+    ['op_endpoint diferente', (p) => p.set('openid.op_endpoint', 'https://evil.example/openid/login')],
+    ['identity diferente do claimed_id', (p) => p.set('openid.identity', 'https://steamcommunity.com/openid/id/76561197960435531')],
+    ['return_to fora da lista assinada', (p) => p.set('openid.signed', 'signed,op_endpoint,claimed_id,identity,response_nonce,assoc_handle')],
+    ['nonce com mais de 5 minutos', (p) => p.set('openid.response_nonce', '2026-11-29T23:50:00Zabc')],
+    ['nonce sem data válida', (p) => p.set('openid.response_nonce', 'lixo')],
+  ];
+  test.each(cases)('%s', async (_name, tamper) => {
+    const p = assertion();
+    tamper(p);
+    const fetchFn = reply('is_valid:true\n');
+    expect(await verifySteamAssertion(p, fetchFn, opts)).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+test('a verificação na Steam tem tempo limite', async () => {
+  const fetchFn = reply('is_valid:true\n');
+  await verifySteamAssertion(assertion(), fetchFn, opts);
+  expect(fetchFn.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
 });

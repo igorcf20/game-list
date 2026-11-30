@@ -1,3 +1,4 @@
+import { STEAM_TIMEOUT_MS } from '@/lib/steam/openid';
 export type SteamGame = { appId: number; title: string; coverUrl: string };
 
 export type SteamLibraryResult =
@@ -26,7 +27,7 @@ export async function fetchSteamOwnedGames(
   }).toString();
 
   try {
-    const res = await fetchFn(url.toString());
+    const res = await fetchFn(url.toString(), { signal: AbortSignal.timeout(STEAM_TIMEOUT_MS) });
     if (!res.ok) return { status: 'ERROR', error: `HTTP ${res.status}` };
     const data = await res.json();
     const response = data?.response;

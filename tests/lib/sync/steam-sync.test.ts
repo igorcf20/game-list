@@ -84,3 +84,27 @@ test('não mexe em entradas de outras lojas', async () => {
   await syncSteamLibrary(u.id, okWith(game(1)));
   expect(await db.libraryEntry.count({ where: { userId: u.id, store: 'GOG' } })).toBe(1);
 });
+
+test('erro do banco durante a sincronização vira ERROR, mantendo a lista anterior', async () => {
+  const u = await makeUser();
+  await syncSteamLibrary(u.id, okWith(game(1)));
+  // Postgres recusa o caractere nulo em texto: força falha no meio da transação.
+  const r = await syncSteamLibrary(u.id, okWith(game(1), game(2, 'Bad\u0000Title')));
+  expect(r).toEqual({ status: 'ERROR', gameCount: 1 });
+  expect((await entries(u.id)).map((e) => e.storeGameId)).toEqual(['1']);
+  expect(await syncRow(u.id)).toMatchObject({ status: 'ERROR' });
+  expect((await syncRow(u.id))?.lastError).toBeTruthy();
+});
+
+test('5.000 títulos alterados de uma vez em menos de 10 s', async () => {
+  const u = await makeUser();
+  const many = Array.from({ length: 5000 }, (_, i) => game(i + 1));
+  await syncSteamLibrary(u.id, okWith(...many));
+  const renamed = many.map((g) => ({ ...g, title: `${g.title} Remastered`, coverUrl: `${g.coverUrl}?v=2` }));
+  const t0 = Date.now();
+  const r = await syncSteamLibrary(u.id, okWith(...renamed));
+  expect(Date.now() - t0).toBeLessThan(10_000);
+  expect(r.status).toBe('OK');
+  const one = await db.libraryEntry.findFirstOrThrow({ where: { userId: u.id, storeGameId: '42' } });
+  expect(one).toMatchObject({ title: 'Game 42 Remastered', normalizedTitle: 'game 42 remastered', coverUrl: 'https://cdn/42.jpg?v=2' });
+}, 30_000);
