@@ -1,0 +1,44 @@
+export type SteamGame = { appId: number; title: string; coverUrl: string };
+
+export type SteamLibraryResult =
+  | { status: 'OK'; games: SteamGame[] }
+  | { status: 'PRIVATE' }
+  | { status: 'ERROR'; error: string };
+
+const ENDPOINT = 'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/';
+
+export function steamCoverUrl(appId: number): string {
+  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`;
+}
+
+export async function fetchSteamOwnedGames(
+  steamId: string,
+  apiKey: string,
+  fetchFn: typeof fetch,
+): Promise<SteamLibraryResult> {
+  const url = new URL(ENDPOINT);
+  url.search = new URLSearchParams({
+    key: apiKey,
+    steamid: steamId,
+    include_appinfo: '1',
+    include_played_free_games: '1',
+    format: 'json',
+  }).toString();
+
+  try {
+    const res = await fetchFn(url.toString());
+    if (!res.ok) return { status: 'ERROR', error: `HTTP ${res.status}` };
+    const data = await res.json();
+    const response = data?.response;
+    // Perfil com "Detalhes de jogos" privado: a Steam devolve response vazio, sem game_count.
+    if (!response || typeof response.game_count !== 'number') return { status: 'PRIVATE' };
+    const games: SteamGame[] = (response.games ?? []).map((g: { appid: number; name?: string }) => ({
+      appId: g.appid,
+      title: g.name || `App ${g.appid}`,
+      coverUrl: steamCoverUrl(g.appid),
+    }));
+    return { status: 'OK', games };
+  } catch (err) {
+    return { status: 'ERROR', error: err instanceof Error ? err.message : String(err) };
+  }
+}
