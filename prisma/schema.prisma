@@ -1,0 +1,58 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Store {
+  STEAM
+  GOG
+  EPIC
+  AMAZON
+}
+
+enum SyncStatus {
+  OK
+  PRIVATE
+  ERROR
+}
+
+model User {
+  id          String         @id @default(cuid())
+  steamId     String         @unique
+  displayName String
+  avatarUrl   String?
+  createdAt   DateTime       @default(now())
+  entries     LibraryEntry[]
+  syncs       StoreSync[]
+}
+
+model LibraryEntry {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store           Store
+  storeGameId     String
+  title           String
+  normalizedTitle String
+  coverUrl        String?
+  addedAt         DateTime @default(now())
+
+  @@unique([userId, store, storeGameId])
+  @@index([userId, normalizedTitle])
+}
+
+model StoreSync {
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  store        Store
+  status       SyncStatus
+  lastSyncedAt DateTime
+  lastError    String?
+  gameCount    Int
+
+  @@id([userId, store])
+}
