@@ -12,5 +12,6 @@ export default defineConfig({
     fileParallelism: false,
     env: { DATABASE_URL: TEST_DATABASE_URL, SESSION_SECRET: 'x'.repeat(32), CRON_SECRET: 'cron-test' },
     globalSetup: ['./tests/global-setup.ts'],
+    include: ['tests/**/*.test.ts', 'extension/tests/**/*.test.ts'],
   },
 });
