@@ -1,6 +1,6 @@
 import { readGog } from '../src/readers/gog';
 import { readEpic } from '../src/readers/epic';
-import { parseAmazonTiles } from '../src/readers/amazon';
+import { amazonResult, parseAmazonTiles } from '../src/readers/amazon';
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
 const html = () => new Response('<html>login</html>', { headers: { 'content-type': 'text/html' } });
@@ -40,9 +40,9 @@ describe('GOG', () => {
     expect(await readGog(vi.fn().mockResolvedValue(new Response('', { status: 503 })))).toEqual({ status: 'ERROR', error: 'HTTP 503' });
   });
 
-  test('totalPages absurdo não vira laço sem fim', async () => {
+  test('totalPages absurdo não vira laço sem fim e não finge que leu tudo', async () => {
     const fetchFn = vi.fn().mockImplementation(async () => page(1, 1_000_000, []));
-    await readGog(fetchFn);
+    expect((await readGog(fetchFn)).status).toBe('ERROR');
     expect(fetchFn.mock.calls.length).toBeLessThanOrEqual(200);
   });
 });
@@ -84,6 +84,25 @@ describe('Epic', () => {
     expect(await readEpic(fetchFn)).toMatchObject({ games: [{ id: 'ns:a' }] });
   });
 
+  test('parar no teto de páginas com mais por vir vira ERROR, não lista parcial', async () => {
+    let n = 0;
+    const fetchFn = vi.fn().mockImplementation(async () => orders([item(`G${n}`, `o${n}`)], `t${n++}`));
+    expect((await readEpic(fetchFn)).status).toBe('ERROR');
+  });
+
+  test('ignora estorno (chargeback) e moeda de jogo', async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(
+      json({
+        orders: [
+          { orderStatus: 'CHARGEBACK', items: [item('Estornado', 'c')] },
+          { orderStatus: 'COMPLETED', items: [item('1,000 V-Bucks', 'v'), item('Celeste', 'a')] },
+        ],
+        nextPageToken: null,
+      }),
+    );
+    expect(await readEpic(fetchFn)).toEqual({ status: 'OK', games: [{ id: 'ns:a', title: 'Celeste', coverUrl: null }] });
+  });
+
   test('token repetido encerra a leitura', async () => {
     const fetchFn = vi.fn().mockImplementation(async () => orders([item('Celeste', 'a')], 'same'));
     await readEpic(fetchFn);
@@ -101,6 +120,15 @@ describe('Epic', () => {
 });
 
 describe('Amazon', () => {
+  test('nenhum card encontrado vira ERROR (não apaga a lista)', () => {
+    expect(amazonResult([])).toEqual({ status: 'ERROR', error: 'nenhum jogo encontrado na página da Amazon' });
+    expect(amazonResult('LOGGED_OUT')).toEqual({ status: 'LOGGED_OUT' });
+    expect(amazonResult([{ id: '/details/x', title: 'Control', image: null }])).toEqual({
+      status: 'OK',
+      games: [{ id: '/details/x', title: 'Control', coverUrl: null }],
+    });
+  });
+
   test('limpa, valida e remove repetidos', () => {
     expect(
       parseAmazonTiles([

@@ -6,12 +6,15 @@ const URL_BASE = 'https://www.epicgames.com/account/v2/payment/ajaxGetOrderHisto
 type EpicItem = { description?: string; offerId?: string; namespace?: string; status?: string };
 type EpicPage = { orders?: { orderStatus?: string; items?: EpicItem[] }[]; nextPageToken?: string | null };
 
-const REFUNDED = /REFUND|REVOKE|CANCEL/i;
+const REFUNDED = /REFUND|REVOKE|CANCEL|CHARGEBACK/i;
+// Moeda de jogo aparece no histórico como item; não é um jogo.
+const NOT_A_GAME = /\bV-?Bucks\b|\bcurrency\b/i;
 
 export async function readEpic(fetchFn: typeof fetch): Promise<StoreLibraryResult> {
   const games: StoreGame[] = [];
   const seenTokens = new Set<string>();
   let token: string | null = null;
+  let finished = false;
   try {
     for (let i = 0; i < MAX_PAGES; i++) {
       const url = token ? `${URL_BASE}&nextPageToken=${encodeURIComponent(token)}` : URL_BASE;
@@ -25,14 +28,20 @@ export async function readEpic(fetchFn: typeof fetch): Promise<StoreLibraryResul
         if (REFUNDED.test(order.orderStatus ?? '')) continue;
         for (const item of order.items ?? []) {
           if (!item.description || !item.offerId || REFUNDED.test(item.status ?? '')) continue;
+          if (NOT_A_GAME.test(item.description)) continue;
           games.push({ id: `${item.namespace ?? ''}:${item.offerId}`, title: item.description, coverUrl: null });
         }
       }
 
       token = data.nextPageToken ?? null;
-      if (!token || seenTokens.has(token)) break;
+      if (!token || seenTokens.has(token)) {
+        finished = true;
+        break;
+      }
       seenTokens.add(token);
     }
+    // Lista parcial apagaria jogos no site: melhor falhar.
+    if (!finished) return { status: 'ERROR', error: `mais de ${MAX_PAGES} páginas` };
     return { status: 'OK', games: uniqueById(games) };
   } catch (err) {
     return errorResult(err);

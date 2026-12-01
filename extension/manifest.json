@@ -14,5 +14,5 @@
     "__APP_URL__/*"
   ],
   "content_scripts": [{ "matches": ["__APP_URL__/extensao*"], "js": ["connect.js"] }],
-  "browser_specific_settings": { "gecko": { "id": "biblioteca-global@game-list", "strict_min_version": "121.0" } }
+  "browser_specific_settings": { "gecko": { "id": "biblioteca-global@game-list", "strict_min_version": "127.0" } }
 }

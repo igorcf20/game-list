@@ -8,7 +8,8 @@ type GogPage = { totalPages?: number; products?: { id: number | string; title?: 
 export async function readGog(fetchFn: typeof fetch): Promise<StoreLibraryResult> {
   const games: StoreGame[] = [];
   try {
-    for (let page = 1, total = 1; page <= Math.min(total, MAX_PAGES); page++) {
+    let total = 1;
+    for (let page = 1; page <= Math.min(total, MAX_PAGES); page++) {
       const res = await fetchFn(URL_BASE + page, { credentials: 'include' });
       if (looksLoggedOut(res)) return { status: 'LOGGED_OUT' };
       if (!res.ok) return { status: 'ERROR', error: `HTTP ${res.status}` };
@@ -20,6 +21,8 @@ export async function readGog(fetchFn: typeof fetch): Promise<StoreLibraryResult
         games.push({ id: String(p.id), title: p.title, coverUrl: p.image ? `https:${p.image}_392.jpg` : null });
       }
     }
+    // Lista parcial apagaria jogos no site: melhor falhar.
+    if (total > MAX_PAGES) return { status: 'ERROR', error: `mais de ${MAX_PAGES} páginas` };
     return { status: 'OK', games: uniqueById(games) };
   } catch (err) {
     return errorResult(err);

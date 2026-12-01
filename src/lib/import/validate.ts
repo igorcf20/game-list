@@ -16,10 +16,8 @@ function parseGame(raw: unknown): StoreGame | null {
   const { id, title, coverUrl } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || id.length === 0 || id.length > MAX_ID) return null;
   if (typeof title !== 'string' || title.trim().length === 0 || title.length > MAX_TITLE) return null;
-  if (coverUrl !== null && coverUrl !== undefined) {
-    if (typeof coverUrl !== 'string' || !/^https:\/\//.test(coverUrl) || coverUrl.length > 1000) return null;
-  }
-  return { id, title: title.trim(), coverUrl: (coverUrl as string | null | undefined) ?? null };
+  const safeCover = typeof coverUrl === 'string' && /^https:\/\//.test(coverUrl) && coverUrl.length <= 1000 ? coverUrl : null;
+  return { id, title: title.trim(), coverUrl: safeCover };
 }
 
 /** Valida o que a extensão enviou. Nada é gravado se algo estiver errado. */
@@ -37,11 +35,8 @@ export function parseImportBody(storeParam: string, body: unknown): Parsed {
   if (b.status !== 'OK' || !Array.isArray(b.games)) return fail('status inválido');
   if (b.games.length > MAX_GAMES) return fail('jogos demais');
 
-  const games: StoreGame[] = [];
-  for (const raw of b.games) {
-    const game = parseGame(raw);
-    if (!game) return fail('jogo inválido');
-    games.push(game);
-  }
+  // Um jogo estranho não pode travar a loja inteira: descarta só ele.
+  const games = b.games.map(parseGame).filter((g): g is StoreGame => g !== null);
+  if (b.games.length > 0 && games.length === 0) return fail('nenhum jogo válido');
   return { ok: true, store, result: { status: 'OK', games } };
 }

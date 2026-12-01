@@ -1,4 +1,4 @@
-import { uniqueById, type StoreGame } from './types';
+import { uniqueById, type StoreGame, type StoreLibraryResult } from './types';
 
 /**
  * EXPERIMENTAL: a Amazon não tem endpoint conhecido para a coleção do Prime Gaming.
@@ -25,4 +25,12 @@ export function parseAmazonTiles(tiles: AmazonTile[]): StoreGame[] {
     games.push({ id: t.id, title, coverUrl: t.image?.startsWith('https://') ? t.image : null });
   }
   return uniqueById(games);
+}
+
+/** Zero cards quase sempre quer dizer que a página mudou, e não que a coleção está vazia. */
+export function amazonResult(scraped: AmazonTile[] | 'LOGGED_OUT' | undefined): StoreLibraryResult {
+  if (scraped === 'LOGGED_OUT') return { status: 'LOGGED_OUT' };
+  const games = parseAmazonTiles(scraped ?? []);
+  if (games.length === 0) return { status: 'ERROR', error: 'nenhum jogo encontrado na página da Amazon' };
+  return { status: 'OK', games };
 }

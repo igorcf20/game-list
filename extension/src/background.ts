@@ -1,7 +1,7 @@
 import { APP_URL } from './config';
 import { readGog } from './readers/gog';
 import { readEpic } from './readers/epic';
-import { AMAZON_COLLECTION_URL, AMAZON_SELECTORS, parseAmazonTiles } from './readers/amazon';
+import { AMAZON_COLLECTION_URL, AMAZON_SELECTORS, amazonResult } from './readers/amazon';
 import type { StoreLibraryResult } from './readers/types';
 import { scrapeAmazon } from './amazon-scrape';
 import { syncAll, type StoreKey } from './sync';
@@ -10,6 +10,10 @@ async function readAmazon(): Promise<StoreLibraryResult> {
   const tab = await chrome.tabs.create({ url: AMAZON_COLLECTION_URL, active: false });
   try {
     await waitForLoad(tab.id!, 30_000);
+    // Sem login, a Amazon redireciona para a página de entrar (outro domínio).
+    const loaded = await chrome.tabs.get(tab.id!);
+    // Sem permissão para a página de login, a URL vem vazia: também é sinal de que saiu do Prime Gaming.
+    if (!loaded.url?.startsWith('https://gaming.amazon.com/')) return { status: 'LOGGED_OUT' };
     // A coleção é montada por JavaScript depois do carregamento.
     await new Promise((r) => setTimeout(r, 4000));
     const [res] = await chrome.scripting.executeScript({
@@ -17,9 +21,7 @@ async function readAmazon(): Promise<StoreLibraryResult> {
       func: scrapeAmazon,
       args: [AMAZON_SELECTORS],
     });
-    const out = res?.result;
-    if (out === 'LOGGED_OUT') return { status: 'LOGGED_OUT' };
-    return { status: 'OK', games: parseAmazonTiles(out ?? []) };
+    return amazonResult(res?.result);
   } finally {
     if (tab.id) chrome.tabs.remove(tab.id).catch(() => {});
   }
@@ -63,12 +65,12 @@ async function runSync() {
   return lastSync;
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'sync') {
     runSync().then(sendResponse, (err) => sendResponse({ error: String(err) }));
     return true;
   }
-  if (msg?.type === 'connected') {
+  if (msg?.type === 'connected' && sender.url?.startsWith(`${APP_URL}/extensao`)) {
     chrome.storage.local.set({ token: msg.token }).then(() => sendResponse({ ok: true }));
     return true;
   }
