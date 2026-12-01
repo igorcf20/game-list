@@ -42,9 +42,38 @@ model LibraryEntry {
   normalizedTitle String
   coverUrl        String?
   addedAt         DateTime @default(now())
+  /// Jogo da IGDB, copiado de StoreGameMatch.
+  igdbId          Int?
+  game            Game?    @relation(fields: [igdbId], references: [id], onDelete: SetNull)
+  /// Escolha manual do usuário (juntar/separar). Vence o casamento automático.
+  groupKey        String?
 
   @@unique([userId, store, storeGameId])
   @@index([userId, normalizedTitle])
+  @@index([store, storeGameId])
+}
+
+/// Jogo da IGDB (cache global).
+model Game {
+  id        Int            @id
+  name      String
+  slug      String?
+  coverUrl  String?
+  updatedAt DateTime       @updatedAt
+  entries   LibraryEntry[]
+  matches   StoreGameMatch[]
+}
+
+/// Resultado do casamento de um jogo de loja com a IGDB, compartilhado entre usuários.
+/// igdbId nulo = procurado e não achado (tenta de novo depois de um tempo).
+model StoreGameMatch {
+  store       Store
+  storeGameId String
+  igdbId      Int?
+  game        Game?    @relation(fields: [igdbId], references: [id], onDelete: SetNull)
+  checkedAt   DateTime
+
+  @@id([store, storeGameId])
 }
 
 model StoreSync {

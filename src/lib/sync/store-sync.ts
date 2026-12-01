@@ -1,6 +1,7 @@
 import { Prisma, type Store, type SyncStatus } from '@prisma/client';
 import { db } from '@/lib/db';
 import { normalizeTitle } from '@/lib/titles';
+import { applyKnownMatches } from '@/lib/igdb/match';
 
 const BATCH = 1000;
 
@@ -95,6 +96,8 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
           skipDuplicates: true,
         });
       }
+
+      await applyKnownMatches(tx, userId, store);
 
       await tx.storeSync.upsert({
         where: { userId_store: { userId, store } },

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { scheduleIgdbMatch } from '@/lib/igdb/run';
 import { userIdForToken } from '@/lib/extension-token';
 import { parseImportBody } from '@/lib/import/validate';
 import { syncStoreLibrary } from '@/lib/sync/store-sync';
@@ -19,5 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ sto
   const parsed = parseImportBody((await params).store, body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  return NextResponse.json(await syncStoreLibrary(userId, parsed.store, parsed.result));
+  const result = await syncStoreLibrary(userId, parsed.store, parsed.result);
+  if (result.status === 'OK') scheduleIgdbMatch();
+  return NextResponse.json(result);
 }

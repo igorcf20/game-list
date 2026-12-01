@@ -10,7 +10,7 @@ import { StoreLogo, storeLabel } from '@/components/store-logo';
 import { LanguageSwitch } from '@/app/language-switch';
 import { SyncButton } from './sync-button';
 import { DeleteAccountButton } from './delete-account';
-import { GameCard } from './game-card';
+import { LibraryGrid } from './library-grid';
 import { storeStatus, type StoreStatus } from '@/lib/library/status';
 
 type Search = { q?: string; loja?: string };
@@ -22,7 +22,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const store = parseStore(loja);
 
   const [entries, syncs] = await Promise.all([
-    db.libraryEntry.findMany({ where: { userId: user.id } }),
+    db.libraryEntry.findMany({ where: { userId: user.id }, include: { game: true } }),
     db.storeSync.findMany({ where: { userId: user.id } }),
   ]);
   const all = unifyEntries(entries);
@@ -102,11 +102,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         {games.length === 0 ? (
           <p className="py-24 text-center text-dust">{t.noGames}</p>
         ) : (
-          <ul key={`${store ?? 'all'}:${q ?? ''}`} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-            {games.map((g, i) => (
-              <GameCard key={g.key} title={g.title} coverUrl={g.coverUrl} stores={g.stores} index={i} />
-            ))}
-          </ul>
+          <LibraryGrid games={games} all={all} t={t} listKey={`${store ?? 'all'}:${q ?? ''}`} />
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">
