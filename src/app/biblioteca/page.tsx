@@ -11,6 +11,7 @@ import { LanguageSwitch } from '@/app/language-switch';
 import { SyncButton } from './sync-button';
 import { DeleteAccountButton } from './delete-account';
 import { GameCard } from './game-card';
+import { storeStatus, type StoreStatus } from '@/lib/library/status';
 
 type Search = { q?: string; loja?: string };
 
@@ -67,18 +68,15 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
               label={storeLabel(s)}
               count={counts[s]}
               logo={<StoreLogo store={s} size={22} />}
-              status={
-                s === 'STEAM'
-                  ? steamSync
-                    ? `${t.syncedAt} ${dateFmt.format(steamSync.lastSyncedAt)}`
-                    : t.neverSynced
-                  : t.viaExtension
-              }
+              status={storeStatus(s, syncs.find((x) => x.store === s), t, (d) => dateFmt.format(d))}
             />
           ))}
         </nav>
-        <div className="mt-4 hidden lg:block">
+        <div className="mt-4 hidden space-y-3 lg:block">
           <SyncButton label={t.syncSteam} busyLabel={t.syncing} errorLabel={t.syncFailed} />
+          <Link href="/extensao" className="block text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk">
+            {t.connectExtension}
+          </Link>
         </div>
       </aside>
 
@@ -132,7 +130,7 @@ function StoreLink({
   label: string;
   count: number;
   logo?: React.ReactNode;
-  status?: string;
+  status?: StoreStatus;
 }) {
   return (
     <Link
@@ -152,7 +150,15 @@ function StoreLink({
       )}
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{label}</span>
-        {status && <span className="hidden truncate text-xs text-dust lg:block">{status}</span>}
+        {status && (
+          <span
+            className={`hidden truncate text-xs lg:block ${
+              status.tone === 'warn' ? 'text-warn-fg' : status.tone === 'action' ? 'text-glow' : 'text-dust'
+            }`}
+          >
+            {status.text}
+          </span>
+        )}
       </span>
       <span className="tabular-nums text-sm">{count}</span>
     </Link>

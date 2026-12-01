@@ -18,6 +18,7 @@ enum SyncStatus {
   OK
   PRIVATE
   ERROR
+  LOGGED_OUT
 }
 
 model User {
@@ -28,6 +29,7 @@ model User {
   createdAt   DateTime       @default(now())
   entries     LibraryEntry[]
   syncs       StoreSync[]
+  tokens      ExtensionToken[]
 }
 
 model LibraryEntry {
@@ -61,4 +63,14 @@ model StoreSync {
 model OpenIdNonce {
   nonce  String   @id
   usedAt DateTime @default(now())
+}
+
+/// Token que a extensão usa para enviar listas de jogos. Só o hash SHA-256 é guardado.
+model ExtensionToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
 }

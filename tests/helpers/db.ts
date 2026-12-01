@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 
 export async function resetDb() {
   await db.openIdNonce.deleteMany();
+  await db.extensionToken.deleteMany();
   await db.libraryEntry.deleteMany();
   await db.storeSync.deleteMany();
   await db.user.deleteMany();
