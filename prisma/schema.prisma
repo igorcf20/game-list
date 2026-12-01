@@ -80,8 +80,11 @@ model StoreSync {
   userId       String
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   store        Store
-  status       SyncStatus
-  lastSyncedAt DateTime
+  status        SyncStatus
+  /// Última sincronização que deu certo (a lista mostrada é dessa data). Nulo se nunca deu certo.
+  lastSyncedAt  DateTime?
+  /// Última tentativa, com ou sem sucesso. A rodada diária usa esta.
+  lastAttemptAt DateTime  @default(now())
   lastError    String?
   gameCount    Int
 

@@ -42,6 +42,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           </a>
         </div>
       </section>
+      <footer className="pb-2 text-sm">
+        <a href="/privacidade" className="text-dust underline decoration-seam underline-offset-4 hover:text-chalk">
+          {t.privacy}
+        </a>
+      </footer>
     </main>
   );
 }

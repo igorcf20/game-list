@@ -41,3 +41,11 @@ test('importação válida grava na loja certa', async () => {
   expect(await res.json()).toEqual({ status: 'OK', gameCount: 1 });
   expect(await db.libraryEntry.findFirstOrThrow()).toMatchObject({ userId: u.id, store: 'EPIC', title: 'Hades' });
 });
+
+test('corpo acima de 10 MB: 413 e nada gravado', async () => {
+  const u = await makeUser();
+  const token = await createExtensionToken(u.id);
+  const res = await call('gog', 'x'.repeat(10 * 1024 * 1024 + 1), token);
+  expect(res.status).toBe(413);
+  expect(await db.libraryEntry.count()).toBe(0);
+});

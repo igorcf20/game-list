@@ -33,8 +33,8 @@ export async function runDailySteamSync(
 
   const never = await db.user.findMany({ where: { syncs: { none: { store: 'STEAM' } } }, select: { id: true } });
   const stale = await db.storeSync.findMany({
-    where: { store: 'STEAM', lastSyncedAt: { lt: cutoff } },
-    orderBy: { lastSyncedAt: 'asc' },
+    where: { store: 'STEAM', lastAttemptAt: { lt: cutoff } },
+    orderBy: { lastAttemptAt: 'asc' },
     select: { userId: true },
   });
   const queue = [...never.map((u) => u.id), ...stale.map((s) => s.userId)];

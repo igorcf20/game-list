@@ -10,17 +10,55 @@ import { normalizeTitle } from '@/lib/titles';
 import { Cover, GameCard } from './game-card';
 import { groupGames } from './actions';
 
-export function LibraryGrid({ games, all, t, listKey }: { games: UnifiedGame[]; all: UnifiedGame[]; t: Messages; listKey: string }) {
+// Bibliotecas grandes (milhares de jogos) entram aos poucos para a página abrir rápido.
+const PAGE_SIZE = 120;
+
+/** visibleKeys: cards que passam no filtro (null = todos). A lista inteira vem uma vez só, para a busca de "Juntar". */
+export function LibraryGrid({ visibleKeys, all, t }: { visibleKeys: string[] | null; all: UnifiedGame[]; t: Messages }) {
+  const games = useMemo(() => {
+    if (!visibleKeys) return all;
+    const keep = new Set(visibleKeys);
+    return all.filter((g) => keep.has(g.key));
+  }, [visibleKeys, all]);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [shown, setShown] = useState(PAGE_SIZE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const remaining = games.length - shown;
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || remaining <= 0) return;
+    const io = new IntersectionObserver((e) => e[0].isIntersecting && setShown((n) => n + PAGE_SIZE), { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [remaining]);
   const open = openKey ? all.find((g) => g.key === openKey) ?? null : null;
 
   return (
     <>
-      <ul key={listKey} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-        {games.map((g, i) => (
-          <GameCard key={g.key} title={g.title} coverUrl={g.coverUrl} stores={g.stores} index={i} onOpen={() => setOpenKey(g.key)} />
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+        {games.slice(0, shown).map((g, i) => (
+          <GameCard
+            key={g.key}
+            title={g.title}
+            coverUrl={g.coverUrl}
+            stores={g.stores}
+            index={i % PAGE_SIZE}
+            onOpen={() => setOpenKey(g.key)}
+          />
         ))}
       </ul>
+      {remaining > 0 && (
+        <div ref={sentinel} className="mt-10 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE_SIZE)}
+            className="rounded-xl bg-plank-hi px-5 py-2.5 text-sm font-medium transition hover:bg-seam"
+          >
+            {t.showMore.replace('{n}', String(Math.min(remaining, PAGE_SIZE)))}
+          </button>
+        </div>
+      )}
       {open && <GameDialog game={open} all={all} t={t} onClose={() => setOpenKey(null)} />}
     </>
   );
