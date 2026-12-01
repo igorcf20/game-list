@@ -1,8 +1,19 @@
 import type { Game, LibraryEntry, Store } from '@prisma/client';
 import { normalizeTitle } from '@/lib/titles';
+import { parseStoreLinks, storePageLink } from './links';
 
 export type EntryWithGame = LibraryEntry & { game: Game | null };
-export type UnifiedEntry = { id: string; store: Store; title: string };
+export type UnifiedEntry = { id: string; store: Store; title: string; url: string; direct: boolean };
+export type SteamReviews = { positive: number; total: number };
+export type GameDetails = {
+  criticRating: number | null;
+  criticCount: number | null;
+  userRating: number | null;
+  userCount: number | null;
+  year: number | null;
+  genres: string[];
+  steam: SteamReviews | null;
+};
 export type UnifiedGame = {
   key: string;
   title: string;
@@ -11,6 +22,7 @@ export type UnifiedGame = {
   entries: UnifiedEntry[];
   /** O usuário juntou ou separou este card à mão. */
   manual: boolean;
+  details: GameDetails;
 };
 
 type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set<string> };
@@ -22,7 +34,7 @@ type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set
  * 3. mesmo nome normalizado (inclusive com um card que já casou pela IGDB).
  * Automaticamente, nunca junta duas entradas da mesma loja: são jogos distintos.
  */
-export function unifyEntries(entries: EntryWithGame[]): UnifiedGame[] {
+export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string, SteamReviews> = new Map()): UnifiedGame[] {
   const groups = new Map<string, Group>();
   const byTitle = new Map<string, Group[]>();
   const hasStore = (g: Group, s: Store) => g.items.some((e) => e.store === s);
@@ -53,13 +65,24 @@ export function unifyEntries(entries: EntryWithGame[]): UnifiedGame[] {
   return [...groups.values()]
     .map((g): UnifiedGame => {
       const game = g.items.find((e) => e.game)?.game ?? null;
+      const links = parseStoreLinks(game?.storeLinks);
+      const steam = g.items.flatMap((e) => (e.store === 'STEAM' && steamReviews.get(e.storeGameId)) || [])[0] ?? null;
       return {
         key: g.key,
         title: game?.name ?? g.items[0].title,
         coverUrl: game?.coverUrl ?? g.items.find((e) => e.coverUrl)?.coverUrl ?? null,
         stores: [...new Set(g.items.map((e) => e.store))],
-        entries: g.items.map((e) => ({ id: e.id, store: e.store, title: e.title })),
+        entries: g.items.map((e) => ({ id: e.id, store: e.store, title: e.title, ...storePageLink(e, links) })),
         manual: g.manual,
+        details: {
+          criticRating: game?.criticRating != null ? Math.round(game.criticRating) : null,
+          criticCount: game?.criticRatingCount ?? null,
+          userRating: game?.userRating != null ? Math.round(game.userRating) : null,
+          userCount: game?.userRatingCount ?? null,
+          year: game?.releaseDate ? game.releaseDate.getUTCFullYear() : null,
+          genres: game?.genres ?? [],
+          steam: steam && steam.total > 0 ? { positive: steam.positive, total: steam.total } : null,
+        },
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title));

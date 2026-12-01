@@ -53,3 +53,21 @@ test('jogos inválidos são descartados e o resto é aceito', () => {
 test('se todos os jogos forem inválidos, recusa', () => {
   expect(parseImportBody('gog', { status: 'OK', games: [{ id: 1, title: 'x' }] }).ok).toBe(false);
 });
+
+test('link da loja só vale para a página de jogo da própria loja', () => {
+  const r = parseImportBody('gog', {
+    status: 'OK',
+    games: [
+      { id: '1', title: 'A', coverUrl: null, storeUrl: 'https://www.gog.com/en/game/hades' },
+      { id: '2', title: 'B', coverUrl: null, storeUrl: 'https://evil.example/game/x' },
+      { id: '3', title: 'C', coverUrl: null, storeUrl: 'https://gaming.amazon.com/details/x' },
+      { id: '4', title: 'D', coverUrl: null, storeUrl: 'javascript:alert(1)' },
+    ],
+  });
+  expect(r.ok && r.result.status === 'OK' && r.result.games.map((g) => g.storeUrl ?? null)).toEqual([
+    'https://www.gog.com/en/game/hades',
+    null,
+    null,
+    null,
+  ]);
+});

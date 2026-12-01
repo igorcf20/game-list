@@ -25,7 +25,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     db.libraryEntry.findMany({ where: { userId: user.id }, include: { game: true } }),
     db.storeSync.findMany({ where: { userId: user.id } }),
   ]);
-  const all = unifyEntries(entries);
+  const steamIds = entries.flatMap((e) => (e.store === 'STEAM' ? [e.storeGameId] : []));
+  const reviews = steamIds.length ? await db.steamReview.findMany({ where: { appId: { in: steamIds } } }) : [];
+  const all = unifyEntries(entries, new Map(reviews.map((r) => [r.appId, r])));
   const counts = countByStore(all);
   const games = filterGames(all, { query: q, store });
   const steamSync = syncs.find((s) => s.store === 'STEAM');
@@ -102,7 +104,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         {games.length === 0 ? (
           <p className="py-24 text-center text-dust">{t.noGames}</p>
         ) : (
-          <LibraryGrid key={`${store ?? 'all'}:${q ?? ''}`} visibleKeys={games.length === all.length ? null : games.map((g) => g.key)} all={all} t={t} />
+          <LibraryGrid key={`${store ?? 'all'}:${q ?? ''}`} visibleKeys={games.length === all.length ? null : games.map((g) => g.key)} all={all} t={t} locale={locale} />
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">

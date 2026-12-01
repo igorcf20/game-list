@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { fetchSteamOwnedGames } from '@/lib/steam/library';
 import { steamApiKey } from '@/lib/env';
-import { runIgdbMatch } from '@/lib/igdb/run';
+import { runEnrichment } from '@/lib/igdb/run';
 import { isCronAuthorized, runDailySteamSync } from '@/lib/sync/daily';
 
 export const maxDuration = 300;
@@ -11,8 +11,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
   const key = steamApiKey();
-  const result = await runDailySteamSync((steamId) => fetchSteamOwnedGames(steamId, key, fetch), new Date());
-  // O que sobrar do tempo da rodada vai para o casamento com a IGDB.
-  const igdb = await runIgdbMatch({ limit: 2000, budgetMs: 40_000 });
-  return NextResponse.json({ ...result, igdb });
+  const result = await runDailySteamSync((steamId) => fetchSteamOwnedGames(steamId, key, fetch), new Date(), { budgetMs: 200_000 });
+  // O resto do tempo da rodada (maxDuration 300 s) completa notas, capas e links.
+  const enrichment = await runEnrichment({ limit: 2000, budgetMs: 60_000, refreshGames: true });
+  return NextResponse.json({ ...result, enrichment });
 }

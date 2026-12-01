@@ -1,7 +1,10 @@
 import { Prisma, type Store } from '@prisma/client';
 import { db } from '@/lib/db';
 import { normalizeTitle } from '@/lib/titles';
-import { apicalypseString, igdbCoverUrl, type IgdbClient } from './client';
+import { apicalypseString, type IgdbClient } from './client';
+import { GAME_FIELDS, upsertGames, type IgdbGame } from './game-row';
+
+export type { IgdbGame };
 
 // Fontes em external_games da IGDB onde o id da loja é confiável.
 const EXTERNAL_SOURCE: Partial<Record<Store, number>> = { STEAM: 1, GOG: 5 };
@@ -9,7 +12,6 @@ const RETRY_UNMATCHED_MS = 30 * 24 * 3600_000;
 const SEARCHES_PER_MULTIQUERY = 10;
 const IDS_PER_QUERY = 100;
 
-export type IgdbGame = { id: number; name: string; slug?: string; cover?: { image_id?: string } };
 type Pending = { store: Store; storeGameId: string; title: string };
 
 /**
@@ -61,7 +63,7 @@ export async function matchPendingGames(
   for (let i = 0; i < missingDetails.length && !outOfTime(); i += IDS_PER_QUERY) {
     const rows = await client.query<IgdbGame[]>(
       'games',
-      `fields id,name,slug,cover.image_id; where id = (${missingDetails.slice(i, i + IDS_PER_QUERY).join(',')}); limit 500;`,
+      `fields ${GAME_FIELDS}; where id = (${missingDetails.slice(i, i + IDS_PER_QUERY).join(',')}); limit 500;`,
     );
     for (const g of rows) games.set(g.id, g);
   }
@@ -74,7 +76,7 @@ export async function matchPendingGames(
     const body = chunk
       .map(
         (p, j) =>
-          `query games "q${j}" { search ${apicalypseString(p.title.slice(0, 200))}; fields id,name,slug,cover.image_id; where version_parent = null; limit 10; };`,
+          `query games "q${j}" { search ${apicalypseString(p.title.slice(0, 200))}; fields ${GAME_FIELDS}; where version_parent = null; limit 10; };`,
       )
       .join('\n');
     const results = await client.query<{ name: string; result: IgdbGame[] }[]>('multiquery', body);
@@ -97,22 +99,11 @@ export async function matchPendingGames(
 async function save(done: Pending[], found: Map<string, number>, games: Map<number, IgdbGame>, now: Date) {
   if (done.length === 0) return;
   const usedIds = new Set(done.flatMap((p) => found.get(`${p.store}:${p.storeGameId}`) ?? []));
-  const gameRows = [...usedIds].map((id) => {
-    const g = games.get(id)!;
-    return Prisma.sql`(${id}, ${g.name.slice(0, 300)}, ${g.slug ?? null}, ${igdbCoverUrl(g.cover?.image_id)}, ${now})`;
-  });
   const matchRows = done.map(
     (p) => Prisma.sql`(${p.store}::"Store", ${p.storeGameId}, ${found.get(`${p.store}:${p.storeGameId}`) ?? null}::int, ${now})`,
   );
+  await upsertGames([...usedIds].map((id) => games.get(id)!), now);
   await db.$transaction([
-    ...(gameRows.length
-      ? [
-          db.$executeRaw`
-            INSERT INTO "Game" ("id", "name", "slug", "coverUrl", "updatedAt") VALUES ${Prisma.join(gameRows)}
-            ON CONFLICT ("id") DO UPDATE SET "name" = EXCLUDED."name", "slug" = EXCLUDED."slug",
-              "coverUrl" = EXCLUDED."coverUrl", "updatedAt" = EXCLUDED."updatedAt"`,
-        ]
-      : []),
     db.$executeRaw`
       INSERT INTO "StoreGameMatch" ("store", "storeGameId", "igdbId", "checkedAt") VALUES ${Prisma.join(matchRows)}
       ON CONFLICT ("store", "storeGameId") DO UPDATE SET "igdbId" = EXCLUDED."igdbId", "checkedAt" = EXCLUDED."checkedAt"`,
@@ -132,4 +123,25 @@ export async function applyKnownMatches(tx: Prisma.TransactionClient, userId: st
     WHERE e."userId" = ${userId} AND e."store" = ${store}::"Store"
       AND m."store" = e."store" AND m."storeGameId" = e."storeGameId"
       AND e."igdbId" IS DISTINCT FROM m."igdbId"`;
+}
+
+const REFRESH_AFTER_MS = 14 * 24 * 3600_000;
+
+/** Atualiza notas e links dos jogos do cache com mais de 14 dias. */
+export async function refreshStaleGames(client: IgdbClient, opts: { limit?: number; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
+  const stale = await db.game.findMany({
+    where: { updatedAt: { lt: new Date(now.getTime() - REFRESH_AFTER_MS) } },
+    orderBy: { updatedAt: 'asc' },
+    take: opts.limit ?? 500,
+    select: { id: true },
+  });
+  let refreshed = 0;
+  for (let i = 0; i < stale.length; i += IDS_PER_QUERY) {
+    const ids = stale.slice(i, i + IDS_PER_QUERY).map((g) => g.id);
+    const rows = await client.query<IgdbGame[]>('games', `fields ${GAME_FIELDS}; where id = (${ids.join(',')}); limit 500;`);
+    await upsertGames(rows, now);
+    refreshed += rows.length;
+  }
+  return { refreshed };
 }

@@ -1,5 +1,6 @@
 // Mesmo formato que o site aceita em POST /api/import/<loja>.
-export type StoreGame = { id: string; title: string; coverUrl: string | null };
+// storeUrl: página do jogo na loja, quando a loja informa (o site confere o domínio).
+export type StoreGame = { id: string; title: string; coverUrl: string | null; storeUrl?: string };
 
 export type StoreLibraryResult =
   | { status: 'OK'; games: StoreGame[] }

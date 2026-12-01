@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { IgdbClient } from '@/lib/igdb/client';
-import { matchPendingGames, pickByName, type IgdbGame } from '@/lib/igdb/match';
+import { matchPendingGames, pickByName, refreshStaleGames, type IgdbGame } from '@/lib/igdb/match';
 import { syncStoreLibrary } from '@/lib/sync/store-sync';
 import { makeUser, resetDb } from '../../helpers/db';
 
@@ -132,4 +132,63 @@ test('para no prazo sem gravar o que não foi procurado', async () => {
   const res = await matchPendingGames(client, { deadline: 1, clock: () => t++ });
   expect(res.checked).toBe(10);
   expect(await db.storeGameMatch.count()).toBe(10);
+});
+
+describe('detalhes do jogo', () => {
+  const RICH: IgdbGame = {
+    ...HADES,
+    aggregated_rating: 93.4,
+    aggregated_rating_count: 41,
+    rating: 91.2,
+    rating_count: 2300,
+    first_release_date: 1600300800,
+    genres: [{ name: 'Role-playing (RPG)' }, { name: 'Indie' }],
+    websites: [
+      { url: 'https://store.steampowered.com/app/1145360/Hades/' },
+      { url: 'https://www.gog.com/en/game/hades' },
+      { url: 'https://store.epicgames.com/p/hades' },
+      { url: 'https://twitter.com/supergiantgames' },
+      { url: 'http://www.gog.com/game/inseguro' },
+    ],
+  };
+
+  test('grava notas, data, gêneros e links das lojas', async () => {
+    const u = await makeUser();
+    await syncStoreLibrary(u.id, 'STEAM', ok(['1145360', 'Hades']));
+    await matchPendingGames(fakeIgdb({ external: { '1:1145360': HADES.id }, games: [RICH] }).client);
+    expect(await db.game.findUnique({ where: { id: HADES.id } })).toMatchObject({
+      criticRating: 93.4,
+      criticRatingCount: 41,
+      userRating: 91.2,
+      userRatingCount: 2300,
+      releaseDate: new Date('2020-09-17T00:00:00Z'),
+      genres: ['Role-playing (RPG)', 'Indie'],
+      storeLinks: {
+        STEAM: 'https://store.steampowered.com/app/1145360/Hades/',
+        GOG: 'https://www.gog.com/en/game/hades',
+        EPIC: 'https://store.epicgames.com/p/hades',
+      },
+    });
+  });
+
+  test('valores estranhos da IGDB viram vazio', async () => {
+    const u = await makeUser();
+    await syncStoreLibrary(u.id, 'STEAM', ok(['1145360', 'Hades']));
+    const weird = { ...HADES, aggregated_rating: 900, rating: -3, first_release_date: 'x' } as unknown as IgdbGame;
+    await matchPendingGames(fakeIgdb({ external: { '1:1145360': HADES.id }, games: [weird] }).client);
+    expect(await db.game.findUnique({ where: { id: HADES.id } })).toMatchObject({ criticRating: null, userRating: null, releaseDate: null });
+  });
+
+  test('atualiza só jogos com mais de 14 dias', async () => {
+    const u = await makeUser();
+    await syncStoreLibrary(u.id, 'STEAM', ok(['1145360', 'Hades']));
+    const t0 = new Date('2026-11-01T00:00:00Z');
+    await matchPendingGames(fakeIgdb({ external: { '1:1145360': HADES.id }, games: [HADES] }).client, { now: t0 });
+
+    const { client, bodies } = fakeIgdb({ games: [RICH] });
+    expect(await refreshStaleGames(client, { now: new Date('2026-11-10T00:00:00Z') })).toEqual({ refreshed: 0 });
+    expect(bodies).toHaveLength(0);
+    expect(await refreshStaleGames(client, { now: new Date('2026-11-20T00:00:00Z') })).toEqual({ refreshed: 1 });
+    expect((await db.game.findUnique({ where: { id: HADES.id } }))?.criticRating).toBe(93.4);
+  });
 });

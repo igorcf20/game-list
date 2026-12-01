@@ -22,7 +22,9 @@ export function parseAmazonTiles(tiles: AmazonTile[]): StoreGame[] {
   for (const t of tiles) {
     const title = t.title?.trim();
     if (!t.id || !title) continue;
-    games.push({ id: t.id, title, coverUrl: t.image?.startsWith('https://') ? t.image : null });
+    // O id é o caminho do link do card: vira o link da página do jogo.
+    const storeUrl = t.id.startsWith('/') && !t.id.startsWith('//') ? `https://gaming.amazon.com${t.id}` : undefined;
+    games.push({ id: t.id, title, coverUrl: t.image?.startsWith('https://') ? t.image : null, storeUrl });
   }
   return uniqueById(games);
 }
