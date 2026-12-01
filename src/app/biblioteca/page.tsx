@@ -1,11 +1,16 @@
-import type { StoreSync } from '@prisma/client';
+import Link from 'next/link';
+import type { Store, StoreSync } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/session';
-import { filterGames, unifyEntries } from '@/lib/library/query';
-import { STORES, STORE_LABEL, parseStore } from '@/lib/library/stores';
+import { countByStore, filterGames, unifyEntries } from '@/lib/library/query';
+import { STORES, parseStore } from '@/lib/library/stores';
 import { getMessages } from '@/i18n/server';
+import type { Messages } from '@/i18n/messages';
+import { StoreLogo, storeLabel } from '@/components/store-logo';
+import { LanguageSwitch } from '@/app/language-switch';
 import { SyncButton } from './sync-button';
 import { DeleteAccountButton } from './delete-account';
+import { GameCard } from './game-card';
 
 type Search = { q?: string; loja?: string };
 
@@ -20,115 +25,146 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     db.storeSync.findMany({ where: { userId: user.id } }),
   ]);
   const all = unifyEntries(entries);
+  const counts = countByStore(all);
   const games = filterGames(all, { query: q, store });
   const steamSync = syncs.find((s) => s.store === 'STEAM');
-  const dateFmt = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+  const dateFmt = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+  const href = (s?: Store) => {
+    const p = new URLSearchParams();
+    if (q) p.set('q', q);
+    if (s) p.set('loja', s.toLowerCase());
+    const qs = p.toString();
+    return qs ? `/biblioteca?${qs}` : '/biblioteca';
+  };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-4 py-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.appName}</h1>
-          <p className="text-sm text-muted">
-            {user.displayName} · {all.length} {t.gamesCount}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <SyncButton label={t.syncSteam} busyLabel={t.syncing} errorLabel={t.syncFailed} />
+    <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-x-10 px-5 sm:px-8 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <header className="col-span-full flex flex-wrap items-center justify-between gap-4 py-6">
+        <Link href="/biblioteca" className="text-2xl font-bold tracking-tight [font-stretch:85%]">
+          {t.appName}
+        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageSwitch current={locale} />
+          <span className="hidden text-sm text-dust sm:inline">{user.displayName}</span>
           <form action="/api/auth/logout" method="post">
-            <button className="rounded-md px-3 py-2 text-sm text-muted hover:text-foreground">{t.signOut}</button>
+            <button className="rounded-lg px-3 py-2 text-sm text-dust transition hover:bg-plank hover:text-chalk">
+              {t.signOut}
+            </button>
           </form>
         </div>
       </header>
 
-      <SyncStatusBar sync={steamSync} t={t} format={(d) => dateFmt.format(d)} />
-
-      <form className="my-6 flex flex-wrap gap-2" role="search">
-        <input
-          name="q"
-          defaultValue={q}
-          placeholder={t.searchPlaceholder}
-          aria-label={t.searchPlaceholder}
-          className="min-w-0 flex-1 rounded-md border border-line bg-surface px-3 py-2"
-        />
-        <select
-          name="loja"
-          defaultValue={store?.toLowerCase() ?? ''}
-          aria-label={t.allStores}
-          className="rounded-md border border-line bg-surface px-3 py-2"
-        >
-          <option value="">{t.allStores}</option>
+      <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+        <h2 className="mb-2 text-sm font-semibold text-dust">{t.storesHeading}</h2>
+        <nav className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+          <StoreLink href={href()} active={!store} label={t.allGames} count={all.length} />
           {STORES.map((s) => (
-            <option key={s} value={s.toLowerCase()}>
-              {STORE_LABEL[s]}
-            </option>
+            <StoreLink
+              key={s}
+              href={href(s)}
+              active={store === s}
+              label={storeLabel(s)}
+              count={counts[s]}
+              logo={<StoreLogo store={s} size={22} />}
+              status={
+                s === 'STEAM'
+                  ? steamSync
+                    ? `${t.syncedAt} ${dateFmt.format(steamSync.lastSyncedAt)}`
+                    : t.neverSynced
+                  : t.viaExtension
+              }
+            />
           ))}
-        </select>
-        <button className="rounded-md bg-foreground px-4 py-2 text-background">{t.searchButton}</button>
-      </form>
+        </nav>
+        <div className="mt-4 hidden lg:block">
+          <SyncButton label={t.syncSteam} busyLabel={t.syncing} errorLabel={t.syncFailed} />
+        </div>
+      </aside>
 
-      {games.length === 0 ? (
-        <p className="py-16 text-center text-muted">{t.noGames}</p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {games.map((g) => (
-            <li key={g.key} className="overflow-hidden rounded-lg border border-line bg-surface">
-              <div className="aspect-[2/3] bg-line">
-                {g.coverUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={g.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                )}
-              </div>
-              <div className="space-y-2 p-2">
-                <p className="line-clamp-2 text-sm font-medium leading-snug">{g.title}</p>
-                <div className="flex flex-wrap gap-1">
-                  {g.stores.map((s) => (
-                    <span key={s} className="rounded bg-background px-1.5 py-0.5 text-[11px] font-medium text-muted">
-                      {STORE_LABEL[s]}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <main className="min-w-0 pb-16">
+        <SyncWarning sync={steamSync} t={t} />
 
-      <footer className="mt-16 border-t border-line pt-6">
-        <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} />
-      </footer>
-    </main>
+        <form role="search" className="mb-6 flex flex-wrap gap-2">
+          {store && <input type="hidden" name="loja" value={store.toLowerCase()} />}
+          <input
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={t.searchPlaceholder}
+            aria-label={t.searchPlaceholder}
+            className="min-w-0 flex-1 rounded-xl border border-seam bg-plank px-4 py-3 text-chalk placeholder:text-dust focus:border-glow focus:outline-none"
+          />
+          <button className="rounded-xl bg-plank-hi px-5 font-medium transition hover:bg-seam">{t.searchButton}</button>
+          <div className="w-full lg:hidden">
+            <SyncButton label={t.syncSteam} busyLabel={t.syncing} errorLabel={t.syncFailed} />
+          </div>
+        </form>
+
+        {games.length === 0 ? (
+          <p className="py-24 text-center text-dust">{t.noGames}</p>
+        ) : (
+          <ul key={`${store ?? 'all'}:${q ?? ''}`} className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+            {games.map((g, i) => (
+              <GameCard key={g.key} title={g.title} coverUrl={g.coverUrl} stores={g.stores} index={i} />
+            ))}
+          </ul>
+        )}
+
+        <footer className="mt-20 border-t border-seam pt-6">
+          <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} />
+        </footer>
+      </main>
+    </div>
   );
 }
 
-function SyncStatusBar({
-  sync,
-  t,
-  format,
+function StoreLink({
+  href,
+  active,
+  label,
+  count,
+  logo,
+  status,
 }: {
-  sync: StoreSync | undefined;
-  t: Awaited<ReturnType<typeof getMessages>>['t'];
-  format: (d: Date) => string;
+  href: string;
+  active: boolean;
+  label: string;
+  count: number;
+  logo?: React.ReactNode;
+  status?: string;
 }) {
   return (
-    <section className="space-y-2">
-      <p className="text-sm text-muted">
-        <span className="font-medium text-foreground">Steam</span> ·{' '}
-        {sync ? `${t.syncedAt} ${format(sync.lastSyncedAt)}` : t.neverSynced}
-      </p>
-      {sync?.status === 'PRIVATE' && (
-        <p role="alert" className="rounded-md bg-warn-bg px-3 py-2 text-sm text-warn-fg">
-          {t.steamPrivate}
-        </p>
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-w-max items-center gap-3 rounded-xl px-3 py-2 transition lg:min-w-0 ${
+        active ? 'bg-plank-hi text-chalk' : 'text-dust hover:bg-plank hover:text-chalk'
+      }`}
+    >
+      {logo ?? (
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden className="shrink-0">
+          <rect x="1" y="1" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.9" />
+          <rect x="12" y="1" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.55" />
+          <rect x="1" y="12" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.55" />
+          <rect x="12" y="12" width="9" height="9" rx="2.5" fill="currentColor" opacity="0.3" />
+        </svg>
       )}
-      {sync?.status === 'ERROR' && (
-        <p role="alert" className="rounded-md bg-warn-bg px-3 py-2 text-sm text-warn-fg">
-          {t.steamError}
-        </p>
-      )}
-    </section>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{label}</span>
+        {status && <span className="hidden truncate text-xs text-dust lg:block">{status}</span>}
+      </span>
+      <span className="tabular-nums text-sm">{count}</span>
+    </Link>
+  );
+}
+
+function SyncWarning({ sync, t }: { sync: StoreSync | undefined; t: Messages }) {
+  if (sync?.status !== 'PRIVATE' && sync?.status !== 'ERROR') return null;
+  return (
+    <p role="alert" className="mb-6 flex items-start gap-3 rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn-fg">
+      <StoreLogo store="STEAM" size={20} />
+      <span>{sync.status === 'PRIVATE' ? t.steamPrivate : t.steamError}</span>
+    </p>
   );
 }

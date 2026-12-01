@@ -2,8 +2,14 @@ import type { Locale } from '@/i18n/locale';
 
 const pt = {
   appName: 'Biblioteca Global',
-  tagline: 'Todos os seus jogos, de todas as lojas, numa lista só.',
+  tagline: 'Todos os seus jogos, numa lista só.',
   signInSteam: 'Entrar com Steam',
+  landingBody:
+    'Steam, GOG, Epic e Amazon guardam seus jogos em lugares diferentes. Entre com a Steam e veja tudo que você tem, e onde cada jogo está.',
+  allGames: 'Todos os jogos',
+  storesHeading: 'Lojas',
+  viaExtension: 'Conecte pela extensão',
+  coverMissing: 'Sem capa',
   loginError: 'Não foi possível entrar com a Steam. Tente de novo.',
   searchPlaceholder: 'Buscar jogo',
   searchButton: 'Buscar',
@@ -27,8 +33,14 @@ type Messages = Record<keyof typeof pt, string>;
 
 const en: Messages = {
   appName: 'Global Library',
-  tagline: 'All your games, from every store, in one list.',
+  tagline: 'All your games, in one list.',
   signInSteam: 'Sign in with Steam',
+  landingBody:
+    'Steam, GOG, Epic and Amazon keep your games in different places. Sign in with Steam and see everything you own, and where each game lives.',
+  allGames: 'All games',
+  storesHeading: 'Stores',
+  viaExtension: 'Connect with the extension',
+  coverMissing: 'No cover',
   loginError: "We couldn't sign you in with Steam. Please try again.",
   searchPlaceholder: 'Search games',
   searchButton: 'Search',

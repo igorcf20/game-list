@@ -7,7 +7,7 @@ export function DeleteAccountButton({ label, confirmText }: { label: string; con
     window.location.href = '/';
   }
   return (
-    <button onClick={remove} className="text-sm text-muted underline hover:text-foreground">
+    <button onClick={remove} className="text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk">
       {label}
     </button>
   );

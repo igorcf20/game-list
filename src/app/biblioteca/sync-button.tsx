@@ -23,13 +23,14 @@ export function SyncButton({ label, busyLabel, errorLabel }: { label: string; bu
   }
 
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-col items-start gap-2">
       {failed && <span role="alert" className="text-sm text-warn-fg">{errorLabel}</span>}
       <button
       onClick={sync}
       disabled={busy}
-      className="rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium hover:border-foreground disabled:opacity-60"
+      className="inline-flex items-center gap-2 rounded-xl bg-glow px-4 py-3 text-sm font-semibold text-shelf transition hover:brightness-110 disabled:opacity-70"
     >
+        {busy && <span className="spin inline-block h-3.5 w-3.5 rounded-full border-2 border-shelf/30 border-t-shelf" aria-hidden />}
         {busy ? busyLabel : label}
       </button>
     </span>

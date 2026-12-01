@@ -1,5 +1,5 @@
 import type { LibraryEntry, Store } from '@prisma/client';
-import { filterGames, unifyEntries } from '@/lib/library/query';
+import { countByStore, filterGames, unifyEntries } from '@/lib/library/query';
 import { normalizeTitle } from '@/lib/titles';
 
 let n = 0;
@@ -55,4 +55,9 @@ test('dois jogos da mesma loja com o mesmo nome não somem', () => {
   expect(g).toHaveLength(2);
   expect(g.flatMap((x) => x.stores).sort()).toEqual(['GOG', 'STEAM', 'STEAM']);
   expect(new Set(g.map((x) => x.key)).size).toBe(2);
+});
+
+test('conta jogos por loja', () => {
+  const games = unifyEntries([entry('STEAM', 'Doom'), entry('GOG', 'Doom'), entry('EPIC', 'Hades')]);
+  expect(countByStore(games)).toEqual({ STEAM: 1, GOG: 1, EPIC: 1, AMAZON: 0 });
 });

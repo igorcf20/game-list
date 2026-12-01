@@ -25,3 +25,9 @@ export function filterGames(games: UnifiedGame[], opts: { query?: string; store?
   const q = opts.query ? normalizeTitle(opts.query) : '';
   return games.filter((g) => (!q || normalizeTitle(g.title).includes(q)) && (!opts.store || g.stores.includes(opts.store)));
 }
+
+export function countByStore(games: UnifiedGame[]): Record<Store, number> {
+  const counts: Record<Store, number> = { STEAM: 0, GOG: 0, EPIC: 0, AMAZON: 0 };
+  for (const g of games) for (const s of g.stores) counts[s] += 1;
+  return counts;
+}

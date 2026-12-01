@@ -18,9 +18,9 @@ export function LanguageSwitch({ current }: { current: Locale }) {
           name="lang"
           value={lang}
           aria-pressed={current === lang}
-          className={`rounded px-2 py-1 uppercase ${current === lang ? 'bg-foreground text-background' : 'text-muted hover:text-foreground'}`}
+          className={`rounded-md px-2 py-1 ${current === lang ? "bg-plank-hi text-chalk" : "text-dust hover:text-chalk"}`}
         >
-          {lang}
+          {lang === 'pt' ? 'PT' : 'EN'}
         </button>
       ))}
     </form>
