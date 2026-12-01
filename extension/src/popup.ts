@@ -10,7 +10,7 @@ const T = pt
       sync: 'Sincronizar', syncing: 'Sincronizando…', open: 'Abrir minha biblioteca',
       notConnected: 'Conecte a extensão primeiro em', never: 'Ainda não sincronizado',
       games: (n: number) => `${n} jogos`, loggedOut: (s: string) => `Entre na ${s}`, error: 'Falhou', last: 'Última sincronização:',
-      reconnect: 'Conecte de novo',
+      reconnect: 'Conecte de novo', privacy: 'Privacidade',
     }
   : {
       title: 'Global Library',
@@ -18,7 +18,7 @@ const T = pt
       sync: 'Sync', syncing: 'Syncing…', open: 'Open my library',
       notConnected: 'Connect the extension first at', never: 'Not synced yet',
       games: (n: number) => `${n} games`, loggedOut: (s: string) => `Sign in to ${s}`, error: 'Failed', last: 'Last sync:',
-      reconnect: 'Connect again',
+      reconnect: 'Connect again', privacy: 'Privacy',
     };
 
 const STORES: { key: StoreKey; label: string; bg: string; fg: string; path?: string }[] = [
@@ -79,6 +79,9 @@ async function init() {
   const open = $<HTMLAnchorElement>('open');
   open.textContent = T.open;
   open.href = `${APP_URL}/biblioteca`;
+  const privacyLink = $<HTMLAnchorElement>('privacy');
+  privacyLink.textContent = T.privacy;
+  privacyLink.href = `${APP_URL}/privacidade`;
   const button = $<HTMLButtonElement>('sync');
   button.textContent = T.sync;
 

@@ -57,3 +57,18 @@ test('título alterado é atualizado mesmo sem capa', async () => {
   await syncStoreLibrary(u.id, 'GOG', ok(g('1', 'Novo')));
   expect((await rows(u.id))[0]).toMatchObject({ title: 'Novo', normalizedTitle: 'novo', coverUrl: null });
 });
+
+test('falha registra a tentativa mas mantém a data da última lista boa', async () => {
+  const u = await makeUser();
+  const t1 = new Date('2026-12-01T10:00:00Z');
+  const t2 = new Date('2026-12-02T10:00:00Z');
+  await syncStoreLibrary(u.id, 'GOG', ok(g('1')), t1);
+  await syncStoreLibrary(u.id, 'GOG', { status: 'LOGGED_OUT' }, t2);
+  expect(await status(u.id)).toMatchObject({ status: 'LOGGED_OUT', lastSyncedAt: t1, lastAttemptAt: t2 });
+});
+
+test('falha na primeira vez: sem data de lista boa', async () => {
+  const u = await makeUser();
+  await syncStoreLibrary(u.id, 'GOG', { status: 'ERROR', error: 'x' });
+  expect(await status(u.id)).toMatchObject({ lastSyncedAt: null });
+});

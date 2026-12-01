@@ -47,8 +47,9 @@ async function recordFailure(
   const gameCount = await db.libraryEntry.count({ where: { userId, store } });
   await db.storeSync.upsert({
     where: { userId_store: { userId, store } },
-    create: { userId, store, status, lastSyncedAt: now, lastError, gameCount },
-    update: { status, lastSyncedAt: now, lastError, gameCount },
+    // lastSyncedAt fica como estava: a lista mostrada continua sendo a da última vez que deu certo.
+    create: { userId, store, status, lastAttemptAt: now, lastError, gameCount },
+    update: { status, lastAttemptAt: now, lastError, gameCount },
   });
   return { status, gameCount };
 }
@@ -101,8 +102,8 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
 
       await tx.storeSync.upsert({
         where: { userId_store: { userId, store } },
-        create: { userId, store, status: 'OK', lastSyncedAt: now, lastError: null, gameCount: incoming.size },
-        update: { status: 'OK', lastSyncedAt: now, lastError: null, gameCount: incoming.size },
+        create: { userId, store, status: 'OK', lastSyncedAt: now, lastAttemptAt: now, lastError: null, gameCount: incoming.size },
+        update: { status: 'OK', lastSyncedAt: now, lastAttemptAt: now, lastError: null, gameCount: incoming.size },
       });
     },
     { timeout: 30_000 },

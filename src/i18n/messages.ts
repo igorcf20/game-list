@@ -56,6 +56,9 @@ const pt = {
   gamesCount: 'jogos',
   deleteAccount: 'Apagar minha conta',
   deleteConfirm: 'Isso apaga sua conta e toda a sua lista de jogos. Continuar?',
+  deleteFailed: 'Não foi possível apagar a conta. Nada foi apagado. Tente de novo.',
+  privacy: 'Privacidade',
+  showMore: 'Mostrar mais {n}',
 } as const;
 
 type Messages = Record<keyof typeof pt, string>;
@@ -116,6 +119,9 @@ const en: Messages = {
   gamesCount: 'games',
   deleteAccount: 'Delete my account',
   deleteConfirm: 'This deletes your account and your whole game list. Continue?',
+  deleteFailed: "Couldn't delete your account. Nothing was deleted. Try again.",
+  privacy: 'Privacy',
+  showMore: 'Show {n} more',
 };
 
 export type { Messages };

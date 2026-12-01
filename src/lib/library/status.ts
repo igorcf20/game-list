@@ -14,7 +14,7 @@ export function storeStatus(
   if (!sync) return store === 'STEAM' ? { text: t.neverSynced, tone: 'quiet' } : { text: t.viaExtension, tone: 'action' };
   switch (sync.status) {
     case 'OK':
-      return { text: `${t.syncedAt} ${format(sync.lastSyncedAt)}`, tone: 'quiet' };
+      return { text: sync.lastSyncedAt ? `${t.syncedAt} ${format(sync.lastSyncedAt)}` : t.neverSynced, tone: 'quiet' };
     case 'LOGGED_OUT':
       return { text: t.storeLoggedOut.replace('{store}', STORE_LABEL[store]), tone: 'warn' };
     case 'PRIVATE':

@@ -102,11 +102,16 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         {games.length === 0 ? (
           <p className="py-24 text-center text-dust">{t.noGames}</p>
         ) : (
-          <LibraryGrid games={games} all={all} t={t} listKey={`${store ?? 'all'}:${q ?? ''}`} />
+          <LibraryGrid key={`${store ?? 'all'}:${q ?? ''}`} visibleKeys={games.length === all.length ? null : games.map((g) => g.key)} all={all} t={t} />
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">
-          <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} />
+          <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+            <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} failedText={t.deleteFailed} />
+            <Link href="/privacidade" className="text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk">
+              {t.privacy}
+            </Link>
+          </div>
         </footer>
       </main>
     </div>

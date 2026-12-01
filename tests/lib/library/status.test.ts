@@ -9,6 +9,7 @@ const sync = (store: StoreSync['store'], status: StoreSync['status']): StoreSync
   store,
   status,
   lastSyncedAt: new Date(0),
+  lastAttemptAt: new Date(0),
   lastError: null,
   gameCount: 0,
 });
