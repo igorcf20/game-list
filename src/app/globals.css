@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Tema "estante à noite": capas são a cor; a interface fica quieta em volta delas. */
+:root {
+  --shelf: #161827;      /* fundo */
+  --plank: #1f2236;      /* painéis */
+  --plank-hi: #2a2e47;   /* hover / campos */
+  --chalk: #ecebf6;      /* texto */
+  --dust: #9b9db9;       /* texto secundário */
+  --seam: #31354f;       /* bordas */
+  --glow: #a99bff;       /* foco e ação principal */
+  --warn-bg: #3b2f17;
+  --warn-fg: #f7d79a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-shelf: var(--shelf);
+  --color-plank: var(--plank);
+  --color-plank-hi: var(--plank-hi);
+  --color-chalk: var(--chalk);
+  --color-dust: var(--dust);
+  --color-seam: var(--seam);
+  --color-glow: var(--glow);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-fg: var(--warn-fg);
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--shelf);
+  color: var(--chalk);
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 2px;
+}
+
+/* Um único momento de entrada: as capas sobem em sequência quando a estante carrega. */
+@keyframes shelve {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.shelve {
+  animation: shelve 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(min(var(--i, 0), 30) * 28ms);
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.9s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shelve, .spin { animation: none; }
+  * { transition-duration: 0s !important; }
+}
