@@ -18,6 +18,7 @@ function entry(
     title,
     normalizedTitle: normalizeTitle(title),
     coverUrl,
+    storeUrl: null,
     addedAt: new Date(0),
     igdbId: extra.game?.id ?? null,
     game: extra.game ?? null,
@@ -70,7 +71,10 @@ test('conta jogos por loja', () => {
   expect(countByStore(games)).toEqual({ STEAM: 1, GOG: 1, EPIC: 1, AMAZON: 0 });
 });
 
-const game = (id: number, name: string, coverUrl: string | null = null): Game => ({ id, name, slug: null, coverUrl, updatedAt: new Date(0) });
+const game = (id: number, name: string, coverUrl: string | null = null): Game => ({
+  id, name, slug: null, coverUrl, updatedAt: new Date(0), criticRating: null, criticRatingCount: null,
+  userRating: null, userRatingCount: null, releaseDate: null, genres: [], storeLinks: null,
+});
 
 describe('IGDB', () => {
   const witcher = game(1942, 'The Witcher 3: Wild Hunt', 'https://images.igdb.com/w3.jpg');
@@ -121,5 +125,42 @@ describe('escolha manual', () => {
       entry('EPIC', 'Hades', null, { game: hades }),
     ]);
     expect(g).toHaveLength(2);
+  });
+});
+
+describe('detalhes do card', () => {
+  const rich: Game = {
+    ...game(113112, 'Hades'),
+    criticRating: 93.4,
+    criticRatingCount: 41,
+    userRating: 90.6,
+    userRatingCount: 2300,
+    releaseDate: new Date('2020-09-17T00:00:00Z'),
+    genres: ['Indie'],
+    storeLinks: { EPIC: 'https://store.epicgames.com/p/hades' },
+  };
+
+  test('notas arredondadas, ano, gêneros e avaliações da Steam', () => {
+    const steamEntry = { ...entry('STEAM', 'Hades', null, { game: rich }), storeGameId: '1145360' };
+    const [g] = unifyEntries([steamEntry, entry('EPIC', 'Hades', null, { game: rich })], new Map([['1145360', { positive: 190, total: 200 }]]));
+    expect(g.details).toEqual({
+      criticRating: 93,
+      criticCount: 41,
+      userRating: 91,
+      userCount: 2300,
+      year: 2020,
+      genres: ['Indie'],
+      steam: { positive: 190, total: 200 },
+    });
+    expect(g.entries.map((e) => [e.store, e.url, e.direct])).toEqual([
+      ['STEAM', 'https://store.steampowered.com/app/1145360/', true],
+      ['EPIC', 'https://store.epicgames.com/p/hades', true],
+    ]);
+  });
+
+  test('sem IGDB e sem Steam: tudo vazio', () => {
+    const [g] = unifyEntries([entry('GOG', 'Obscuro')]);
+    expect(g.details).toEqual({ criticRating: null, criticCount: null, userRating: null, userCount: null, year: null, genres: [], steam: null });
+    expect(g.entries[0].direct).toBe(false);
   });
 });

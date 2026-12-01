@@ -1,5 +1,6 @@
 import type { Store } from '@prisma/client';
 import type { StoreGame, StoreLibraryResult } from '@/lib/sync/store-sync';
+import { storeFromUrl } from '@/lib/igdb/game-row';
 
 const IMPORTABLE: Record<string, Store> = { gog: 'GOG', epic: 'EPIC', amazon: 'AMAZON' };
 const MAX_GAMES = 20_000;
@@ -11,13 +12,15 @@ type Parsed = { ok: true; store: Store; result: StoreLibraryResult } | { ok: fal
 
 const fail = (error: string): Parsed => ({ ok: false, error });
 
-function parseGame(raw: unknown): StoreGame | null {
+function parseGame(store: Store, raw: unknown): StoreGame | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { id, title, coverUrl } = raw as Record<string, unknown>;
+  const { id, title, coverUrl, storeUrl } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || id.length === 0 || id.length > MAX_ID) return null;
   if (typeof title !== 'string' || title.trim().length === 0 || title.length > MAX_TITLE) return null;
   const safeCover = typeof coverUrl === 'string' && /^https:\/\//.test(coverUrl) && coverUrl.length <= 1000 ? coverUrl : null;
-  return { id, title: title.trim(), coverUrl: safeCover };
+  // Link só vale se apontar para a página de jogo da própria loja.
+  const safeLink = typeof storeUrl === 'string' && storeUrl.length <= 500 && storeFromUrl(storeUrl) === store ? storeUrl : undefined;
+  return { id, title: title.trim(), coverUrl: safeCover, ...(safeLink && { storeUrl: safeLink }) };
 }
 
 /** Valida o que a extensão enviou. Nada é gravado se algo estiver errado. */
@@ -36,7 +39,7 @@ export function parseImportBody(storeParam: string, body: unknown): Parsed {
   if (b.games.length > MAX_GAMES) return fail('jogos demais');
 
   // Um jogo estranho não pode travar a loja inteira: descarta só ele.
-  const games = b.games.map(parseGame).filter((g): g is StoreGame => g !== null);
+  const games = b.games.map((g) => parseGame(store, g)).filter((g): g is StoreGame => g !== null);
   if (b.games.length > 0 && games.length === 0) return fail('nenhum jogo válido');
   return { ok: true, store, result: { status: 'OK', games } };
 }

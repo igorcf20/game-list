@@ -11,6 +11,9 @@
   --glow: #a99bff;       /* foco e ação principal */
   --warn-bg: #3b2f17;
   --warn-fg: #f7d79a;
+  --good: #86e3b0;       /* nota alta */
+  --mid: #f7d79a;        /* nota média */
+  --bad: #ff9d92;        /* nota baixa */
   color-scheme: dark;
 }
 
@@ -24,6 +27,9 @@
   --color-glow: var(--glow);
   --color-warn-bg: var(--warn-bg);
   --color-warn-fg: var(--warn-fg);
+  --color-good: var(--good);
+  --color-mid: var(--mid);
+  --color-bad: var(--bad);
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 }
 

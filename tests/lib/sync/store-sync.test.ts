@@ -72,3 +72,11 @@ test('falha na primeira vez: sem data de lista boa', async () => {
   await syncStoreLibrary(u.id, 'GOG', { status: 'ERROR', error: 'x' });
   expect(await status(u.id)).toMatchObject({ lastSyncedAt: null });
 });
+
+test('guarda e atualiza o link da página do jogo', async () => {
+  const u = await makeUser();
+  await syncStoreLibrary(u.id, 'GOG', ok({ id: '1', title: 'Hades', coverUrl: null, storeUrl: 'https://www.gog.com/game/hades' }));
+  expect((await rows(u.id))[0].storeUrl).toBe('https://www.gog.com/game/hades');
+  await syncStoreLibrary(u.id, 'GOG', ok({ id: '1', title: 'Hades', coverUrl: null, storeUrl: 'https://www.gog.com/en/game/hades' }));
+  expect((await rows(u.id))[0].storeUrl).toBe('https://www.gog.com/en/game/hades');
+});

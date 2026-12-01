@@ -3,7 +3,14 @@ import { MAX_PAGES, errorResult, looksLoggedOut, uniqueById, type StoreGame, typ
 // Endpoint usado pela própria página "Minha coleção" da GOG. Não é uma API oficial.
 const URL_BASE = 'https://embed.gog.com/account/getFilteredProducts?mediaType=1&page=';
 
-type GogPage = { totalPages?: number; products?: { id: number | string; title?: string; image?: string }[] };
+type GogPage = { totalPages?: number; products?: { id: number | string; title?: string; image?: string; url?: string }[] };
+
+/** A GOG manda o caminho da página do jogo ("/game/hades" ou "/en/game/hades"). */
+export function gogStoreUrl(path: unknown): string | undefined {
+  if (typeof path !== 'string' || !path.startsWith('/')) return undefined;
+  const u = new URL(path, 'https://www.gog.com');
+  return u.hostname === 'www.gog.com' && /\/game\//.test(u.pathname) ? u.href : undefined;
+}
 
 export async function readGog(fetchFn: typeof fetch): Promise<StoreLibraryResult> {
   const games: StoreGame[] = [];
@@ -18,7 +25,12 @@ export async function readGog(fetchFn: typeof fetch): Promise<StoreLibraryResult
       total = Number(data.totalPages) || 0;
       for (const p of data.products) {
         if (!p.title) continue;
-        games.push({ id: String(p.id), title: p.title, coverUrl: p.image ? `https:${p.image}_392.jpg` : null });
+        games.push({
+          id: String(p.id),
+          title: p.title,
+          coverUrl: p.image ? `https:${p.image}_392.jpg` : null,
+          storeUrl: gogStoreUrl(p.url),
+        });
       }
     }
     // Lista parcial apagaria jogos no site: melhor falhar.

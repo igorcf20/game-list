@@ -21,12 +21,16 @@ export function GameCard({
   coverUrl,
   stores,
   index,
+  criticRating,
+  criticLabel,
   onOpen,
 }: {
   title: string;
   coverUrl: string | null;
   stores: Store[];
   index: number;
+  criticRating: number | null;
+  criticLabel: string;
   onOpen: () => void;
 }) {
   return (
@@ -34,6 +38,11 @@ export function GameCard({
       <button
         type="button"
         onClick={onOpen}
+        onContextMenu={(e) => {
+          // Clique direito abre o mesmo painel do jogo, em vez do menu do navegador.
+          e.preventDefault();
+          onOpen();
+        }}
         aria-haspopup="dialog"
         className="group block w-full rounded-[10px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-glow"
       >
@@ -45,9 +54,23 @@ export function GameCard({
               <StoreLogo key={s} store={s} size={24} className="shadow-md shadow-black/50" />
             ))}
           </div>
+          {criticRating !== null && (
+            <span
+              aria-label={criticLabel}
+              title={criticLabel}
+              className={`absolute top-2 right-2 grid h-7 min-w-7 place-items-center rounded-lg bg-shelf/85 px-1.5 text-sm font-bold tabular-nums shadow-md shadow-black/50 ring-1 ring-white/10 backdrop-blur-sm ${scoreTone(criticRating)}`}
+            >
+              {criticRating}
+            </span>
+          )}
         </div>
         <p className="mt-2 line-clamp-2 text-sm leading-snug font-medium">{title}</p>
       </button>
     </li>
   );
+}
+
+/** Cor da nota: verde a partir de 75, amarelo de 50 a 74, vermelho abaixo de 50. */
+export function scoreTone(n: number) {
+  return n >= 75 ? 'text-good' : n >= 50 ? 'text-mid' : 'text-bad';
 }

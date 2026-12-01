@@ -6,19 +6,19 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 const html = () => new Response('<html>login</html>', { headers: { 'content-type': 'text/html' } });
 
 describe('GOG', () => {
-  const page = (n: number, total: number, products: { id: number; title: string; image?: string }[]) =>
+  const page = (n: number, total: number, products: { id: number; title: string; image?: string; url?: string }[]) =>
     json({ page: n, totalPages: total, products });
 
   test('lê todas as páginas, com capa', async () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValueOnce(page(1, 2, [{ id: 1, title: 'Disco Elysium', image: '//images-1.gog-statics.com/abc' }]))
-      .mockResolvedValueOnce(page(2, 2, [{ id: 2, title: 'Hades' }]));
+      .mockResolvedValueOnce(page(2, 2, [{ id: 2, title: 'Hades', url: '/en/game/hades' }]));
     expect(await readGog(fetchFn)).toEqual({
       status: 'OK',
       games: [
         { id: '1', title: 'Disco Elysium', coverUrl: 'https://images-1.gog-statics.com/abc_392.jpg' },
-        { id: '2', title: 'Hades', coverUrl: null },
+        { id: '2', title: 'Hades', coverUrl: null, storeUrl: 'https://www.gog.com/en/game/hades' },
       ],
     });
     expect(fetchFn).toHaveBeenCalledTimes(2);
@@ -125,7 +125,7 @@ describe('Amazon', () => {
     expect(amazonResult('LOGGED_OUT')).toEqual({ status: 'LOGGED_OUT' });
     expect(amazonResult([{ id: '/details/x', title: 'Control', image: null }])).toEqual({
       status: 'OK',
-      games: [{ id: '/details/x', title: 'Control', coverUrl: null }],
+      games: [{ id: '/details/x', title: 'Control', coverUrl: null, storeUrl: 'https://gaming.amazon.com/details/x' }],
     });
   });
 
@@ -143,4 +143,13 @@ describe('Amazon', () => {
       { id: 'amzn1.c', title: 'Control', coverUrl: null },
     ]);
   });
+});
+
+test('link da GOG só aceita caminho de página de jogo', async () => {
+  const { gogStoreUrl } = await import('../src/readers/gog');
+  expect(gogStoreUrl('/game/disco_elysium')).toBe('https://www.gog.com/game/disco_elysium');
+  expect(gogStoreUrl('//evil.example/game/x')).toBeUndefined();
+  expect(gogStoreUrl('https://evil.example/game/x')).toBeUndefined();
+  expect(gogStoreUrl('/account')).toBeUndefined();
+  expect(gogStoreUrl(42)).toBeUndefined();
 });

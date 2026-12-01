@@ -6,6 +6,7 @@ export async function resetDb() {
   await db.libraryEntry.deleteMany();
   await db.storeGameMatch.deleteMany();
   await db.game.deleteMany();
+  await db.steamReview.deleteMany();
   await db.storeSync.deleteMany();
   await db.user.deleteMany();
 }

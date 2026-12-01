@@ -41,6 +41,8 @@ model LibraryEntry {
   title           String
   normalizedTitle String
   coverUrl        String?
+  /// Página do jogo na loja, quando a extensão sabe (GOG, Amazon).
+  storeUrl        String?
   addedAt         DateTime @default(now())
   /// Jogo da IGDB, copiado de StoreGameMatch.
   igdbId          Int?
@@ -55,11 +57,21 @@ model LibraryEntry {
 
 /// Jogo da IGDB (cache global).
 model Game {
-  id        Int            @id
-  name      String
-  slug      String?
-  coverUrl  String?
-  updatedAt DateTime       @updatedAt
+  id                    Int              @id
+  name                  String
+  slug                  String?
+  coverUrl              String?
+  /// Nota da crítica especializada agregada pela IGDB (0 a 100) e quantas críticas.
+  criticRating          Float?
+  criticRatingCount     Int?
+  /// Nota dos jogadores na IGDB (0 a 100).
+  userRating            Float?
+  userRatingCount       Int?
+  releaseDate           DateTime?
+  genres                String[]
+  /// Páginas oficiais do jogo nas lojas, segundo a IGDB: { STEAM?, GOG?, EPIC?, AMAZON? }.
+  storeLinks            Json?
+  updatedAt             DateTime         @updatedAt
   entries   LibraryEntry[]
   matches   StoreGameMatch[]
 }
@@ -105,4 +117,12 @@ model ExtensionToken {
   tokenHash  String    @unique
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
+}
+
+/// Resumo das avaliações de usuários na Steam, por app (cache global).
+model SteamReview {
+  appId       String   @id
+  positive    Int
+  total       Int
+  fetchedAt   DateTime
 }

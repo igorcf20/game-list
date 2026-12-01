@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { scheduleIgdbMatch } from '@/lib/igdb/run';
+import { scheduleEnrichment } from '@/lib/igdb/run';
 import { verifySteamAssertion } from '@/lib/steam/openid';
 import { consumeNonce } from '@/lib/steam/nonce';
 import { fetchSteamProfile } from '@/lib/steam/profile';
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   if (!firstSync) {
     try {
       const result = await runSteamSync(user.id);
-      if (result.status === 'OK') scheduleIgdbMatch();
+      if (result.status === 'OK') scheduleEnrichment();
     } catch (err) {
       console.error('first steam sync failed', user.id, err);
     }

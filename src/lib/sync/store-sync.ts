@@ -5,7 +5,7 @@ import { applyKnownMatches } from '@/lib/igdb/match';
 
 const BATCH = 1000;
 
-export type StoreGame = { id: string; title: string; coverUrl: string | null };
+export type StoreGame = { id: string; title: string; coverUrl: string | null; storeUrl?: string | null };
 
 export type StoreLibraryResult =
   | { status: 'OK'; games: StoreGame[] }
@@ -59,7 +59,7 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
     async (tx) => {
       const existing = await tx.libraryEntry.findMany({
         where: { userId, store },
-        select: { id: true, storeGameId: true, title: true, coverUrl: true },
+        select: { id: true, storeGameId: true, title: true, coverUrl: true, storeUrl: true },
       });
       const existingIds = new Set(existing.map((e) => e.storeGameId));
 
@@ -70,16 +70,18 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
 
       const changed = existing.flatMap((e) => {
         const g = incoming.get(e.storeGameId);
-        return g && (g.title !== e.title || g.coverUrl !== e.coverUrl) ? [{ ...g, id: e.id }] : [];
+        return g && (g.title !== e.title || g.coverUrl !== e.coverUrl || (g.storeUrl ?? null) !== e.storeUrl)
+          ? [{ ...g, id: e.id }]
+          : [];
       });
       for (let i = 0; i < changed.length; i += BATCH) {
         const rows = changed
           .slice(i, i + BATCH)
-          .map((c) => Prisma.sql`(${c.id}, ${c.title}, ${normalizeTitle(c.title)}, ${c.coverUrl})`);
+          .map((c) => Prisma.sql`(${c.id}, ${c.title}, ${normalizeTitle(c.title)}, ${c.coverUrl}, ${c.storeUrl ?? null})`);
         await tx.$executeRaw`
           UPDATE "LibraryEntry" AS e
-          SET "title" = v.title, "normalizedTitle" = v.normalized, "coverUrl" = v.cover
-          FROM (VALUES ${Prisma.join(rows)}) AS v(id, title, normalized, cover)
+          SET "title" = v.title, "normalizedTitle" = v.normalized, "coverUrl" = v.cover, "storeUrl" = v.link
+          FROM (VALUES ${Prisma.join(rows)}) AS v(id, title, normalized, cover, link)
           WHERE e."id" = v.id`;
       }
 
@@ -93,6 +95,7 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
             title: g.title,
             normalizedTitle: normalizeTitle(g.title),
             coverUrl: g.coverUrl,
+            storeUrl: g.storeUrl ?? null,
           })),
           skipDuplicates: true,
         });
