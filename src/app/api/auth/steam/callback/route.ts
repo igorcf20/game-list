@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { scheduleIgdbMatch } from '@/lib/igdb/run';
 import { verifySteamAssertion } from '@/lib/steam/openid';
 import { consumeNonce } from '@/lib/steam/nonce';
 import { fetchSteamProfile } from '@/lib/steam/profile';
@@ -32,7 +33,8 @@ export async function GET(req: NextRequest) {
   const firstSync = await db.storeSync.findUnique({ where: { userId_store: { userId: user.id, store: 'STEAM' } } });
   if (!firstSync) {
     try {
-      await runSteamSync(user.id);
+      const result = await runSteamSync(user.id);
+      if (result.status === 'OK') scheduleIgdbMatch();
     } catch (err) {
       console.error('first steam sync failed', user.id, err);
     }

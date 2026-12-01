@@ -52,7 +52,13 @@ body {
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
 
+@keyframes pop {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+.pop[open] { animation: pop 220ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
 @media (prefers-reduced-motion: reduce) {
-  .shelve, .spin { animation: none; }
+  .shelve, .spin, .pop[open] { animation: none; }
   * { transition-duration: 0s !important; }
 }

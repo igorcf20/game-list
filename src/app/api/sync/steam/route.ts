@@ -1,9 +1,14 @@
 import { NextResponse } from 'next/server';
+import { scheduleIgdbMatch } from '@/lib/igdb/run';
 import { currentUser } from '@/lib/session';
 import { runSteamSync } from '@/lib/sync/run-steam-sync';
+
+export const maxDuration = 60;
 
 export async function POST() {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  return NextResponse.json(await runSteamSync(user.id));
+  const result = await runSteamSync(user.id);
+  if (result.status === 'OK') scheduleIgdbMatch();
+  return NextResponse.json(result);
 }

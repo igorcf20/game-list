@@ -4,6 +4,8 @@ export async function resetDb() {
   await db.openIdNonce.deleteMany();
   await db.extensionToken.deleteMany();
   await db.libraryEntry.deleteMany();
+  await db.storeGameMatch.deleteMany();
+  await db.game.deleteMany();
   await db.storeSync.deleteMany();
   await db.user.deleteMany();
 }
