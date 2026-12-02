@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { setPlayStatus } from '@/lib/library/grouping';
+import { setPlayStatus, setUserScore } from '@/lib/library/grouping';
 import { parseStatusFilter, statusFilterSlug, strongestStatus } from '@/lib/library/play-status';
 import { syncStoreLibrary } from '@/lib/sync/store-sync';
 import { makeUser, resetDb } from '../../helpers/db';
@@ -42,4 +42,33 @@ test('recusa status inválido e entradas de outra pessoa', async () => {
   expect(await setPlayStatus(a.id, [entry.id], 'ZERADO')).toBe(false);
   expect(await setPlayStatus(a.id, 'x', 'FINISHED')).toBe(false);
   expect((await db.libraryEntry.findUniqueOrThrow({ where: { id: entry.id } })).playStatus).toBeNull();
+});
+
+test('nota do jogador: 1 a 10 inteira, só nos jogos dele, e sobrevive à sincronização', async () => {
+  const a = await makeUser('1');
+  const b = await makeUser('2');
+  await syncStoreLibrary(a.id, 'STEAM', ok(['1', 'Hades']));
+  await syncStoreLibrary(a.id, 'EPIC', ok(['2', 'Hades']));
+  const ids = (await db.libraryEntry.findMany({ where: { userId: a.id } })).map((e) => e.id);
+  for (const bad of [0, 11, 7.5, '9', NaN]) expect(await setUserScore(a.id, ids, bad)).toBe(false);
+  expect(await setUserScore(b.id, ids, 9)).toBe(false);
+  const now = new Date('2026-12-02T12:00:00Z');
+  expect(await setUserScore(a.id, ids, 9, now)).toBe(true);
+  await syncStoreLibrary(a.id, 'STEAM', ok(['1', 'Hades']));
+  const rows = await db.libraryEntry.findMany({ where: { userId: a.id } });
+  expect(rows.map((e) => [e.userScore, e.scoredAt?.toISOString()])).toEqual([
+    [9, now.toISOString()],
+    [9, now.toISOString()],
+  ]);
+  expect(await setUserScore(a.id, ids, null)).toBe(true);
+  expect((await db.libraryEntry.findMany({ where: { userId: a.id } })).map((e) => [e.userScore, e.scoredAt])).toEqual([
+    [null, null],
+    [null, null],
+  ]);
+});
+
+test('o banco recusa nota fora de 1 a 10 mesmo sem passar pelo app', async () => {
+  const a = await makeUser();
+  await syncStoreLibrary(a.id, 'STEAM', ok(['1', 'Hades']));
+  await expect(db.libraryEntry.updateMany({ where: { userId: a.id }, data: { userScore: 42 } })).rejects.toThrow();
 });

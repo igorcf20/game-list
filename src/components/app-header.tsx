@@ -6,9 +6,10 @@ import { LanguageSwitch } from '@/app/language-switch';
 const TABS = [
   { href: '/biblioteca', key: 'navLibrary' },
   { href: '/sugestoes', key: 'navSuggestions' },
+  { href: '/ranking', key: 'navRanking' },
 ] as const;
 
-export function AppHeader({ t, locale, userName, current }: { t: Messages; locale: Locale; userName: string; current: '/biblioteca' | '/sugestoes' }) {
+export function AppHeader({ t, locale, userName, current }: { t: Messages; locale: Locale; userName: string; current: (typeof TABS)[number]['href'] }) {
   return (
     <header className="col-span-full flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-6">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">

@@ -43,8 +43,11 @@ const LIMIT = 12;
 // O que o usuário diz do jogo ajusta o peso: terminar conta a favor, abandonar quase anula.
 const STATUS_FACTOR = { FINISHED: 1.3, PLAYING: 1, WANT: 1, ABANDONED: 0.2 } as const;
 
+// A nota do próprio jogador também: 10 pesa 1,6x; 5 fica neutro; 1 pesa metade.
+const scoreFactor = (s: number | null) => (s === null ? 1 : 0.4 + (s / 10) * 1.2);
+
 function weightOf(g: UnifiedGame, hasPlaytime: boolean): number {
-  const factor = g.status ? STATUS_FACTOR[g.status] : 1;
+  const factor = (g.status ? STATUS_FACTOR[g.status] : 1) * scoreFactor(g.userScore);
   if (!hasPlaytime) return factor;
   if (g.playtimeMinutes === null) return 0.3 * factor; // loja que não informa: conta pouco
   return (Math.log2(1 + g.playtimeMinutes / 60) + Math.log2(1 + (g.playtimeRecent ?? 0) / 60)) * factor;

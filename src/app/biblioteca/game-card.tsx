@@ -28,6 +28,8 @@ export function GameCard({
   criticLabel,
   status,
   statusLabel,
+  userScore = null,
+  userScoreLabel = '',
   onOpen,
 }: {
   title: string;
@@ -38,6 +40,8 @@ export function GameCard({
   criticLabel: string;
   status?: PlayStatus | null;
   statusLabel?: string;
+  userScore?: number | null;
+  userScoreLabel?: string;
   onOpen: () => void;
 }) {
   return (
@@ -74,6 +78,18 @@ export function GameCard({
             <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-md bg-shelf/85 px-2 py-0.5 text-xs font-semibold shadow-md shadow-black/50 ring-1 ring-white/10 backdrop-blur-sm">
               <StatusDot status={status} />
               {statusLabel}
+            </span>
+          )}
+          {userScore !== null && (
+            <span
+              aria-label={userScoreLabel}
+              title={userScoreLabel}
+              className={`absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-shelf/85 px-1.5 py-0.5 text-xs font-bold tabular-nums shadow-md shadow-black/50 ring-1 ring-white/10 backdrop-blur-sm ${scoreTone(userScore * 10)}`}
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden>
+                <path d="M5 .8l1.25 2.6 2.85.38-2.08 1.98.52 2.82L5 7.2 2.46 8.58l.52-2.82L.9 3.78l2.85-.38z" fill="currentColor" />
+              </svg>
+              {userScore}
             </span>
           )}
         </div>

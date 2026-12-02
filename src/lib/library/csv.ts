@@ -4,8 +4,8 @@ import { STORES, STORE_LABEL as LABEL } from './stores';
 import type { UnifiedGame } from './query';
 
 const HEADERS: Record<Locale, string[]> = {
-  pt: ['Jogo', 'Lojas', 'Nota da crítica', 'Nota dos jogadores', 'Steam (% positivas)', 'Avaliações na Steam', 'Lançamento', 'Gêneros', 'Status', 'Horas jogadas'],
-  en: ['Game', 'Stores', 'Critic score', 'Player score', 'Steam (% positive)', 'Steam reviews', 'Release year', 'Genres', 'Status', 'Hours played'],
+  pt: ['Jogo', 'Lojas', 'Nota da crítica', 'Nota dos jogadores', 'Steam (% positivas)', 'Avaliações na Steam', 'Lançamento', 'Gêneros', 'Status', 'Horas jogadas', 'Minha nota'],
+  en: ['Game', 'Stores', 'Critic score', 'Player score', 'Steam (% positive)', 'Steam reviews', 'Release year', 'Genres', 'Status', 'Hours played', 'My score'],
 };
 const LINK_HEADER: Record<Locale, string> = { pt: 'Link', en: 'Link' };
 
@@ -34,6 +34,7 @@ export function libraryCsv(games: UnifiedGame[], locale: Locale): string {
       d.genres.join(' / ') || null,
       g.status ? messages[locale][`status_${g.status}`] : null,
       g.playtimeMinutes === null ? null : Math.round((g.playtimeMinutes / 60) * 10) / 10,
+      g.userScore,
       ...links,
     ];
   });
