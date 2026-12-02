@@ -21,8 +21,9 @@ const PAGE_SIZE = 120;
 export function LibraryGrid({ visibleKeys, all, t, locale }: { visibleKeys: string[] | null; all: UnifiedGame[]; t: Messages; locale: Locale }) {
   const games = useMemo(() => {
     if (!visibleKeys) return all;
-    const keep = new Set(visibleKeys);
-    return all.filter((g) => keep.has(g.key));
+    // Mantém a ordem pedida (nome, nota, ano...).
+    const byKey = new Map(all.map((g) => [g.key, g]));
+    return visibleKeys.flatMap((k) => byKey.get(k) ?? []);
   }, [visibleKeys, all]);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);

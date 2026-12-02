@@ -2,7 +2,9 @@ import Link from 'next/link';
 import type { Store, StoreSync } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/session';
-import { countByStore, filterGames, unifyEntries } from '@/lib/library/query';
+import { countByStore, filterGames, genreCounts, parseSort, sortGames } from '@/lib/library/query';
+import { loadLibrary } from '@/lib/library/load';
+import { LibraryControls } from './library-controls';
 import { STORES, parseStore } from '@/lib/library/stores';
 import { getMessages } from '@/i18n/server';
 import type { Messages } from '@/i18n/messages';
@@ -13,23 +15,22 @@ import { DeleteAccountButton } from './delete-account';
 import { LibraryGrid } from './library-grid';
 import { storeStatus, type StoreStatus } from '@/lib/library/status';
 
-type Search = { q?: string; loja?: string };
+type Search = { q?: string; loja?: string; ordem?: string; genero?: string; filtro?: string };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const { t, locale } = await getMessages();
-  const { q, loja } = await searchParams;
+  const { q, loja, ordem, genero, filtro } = await searchParams;
+  const sort = parseSort(ordem);
+  const multiStore = filtro === 'varias-lojas';
   const store = parseStore(loja);
 
-  const [entries, syncs] = await Promise.all([
-    db.libraryEntry.findMany({ where: { userId: user.id }, include: { game: true } }),
-    db.storeSync.findMany({ where: { userId: user.id } }),
-  ]);
-  const steamIds = entries.flatMap((e) => (e.store === 'STEAM' ? [e.storeGameId] : []));
-  const reviews = steamIds.length ? await db.steamReview.findMany({ where: { appId: { in: steamIds } } }) : [];
-  const all = unifyEntries(entries, new Map(reviews.map((r) => [r.appId, r])));
+  const [all, syncs] = await Promise.all([loadLibrary(user.id), db.storeSync.findMany({ where: { userId: user.id } })]);
   const counts = countByStore(all);
-  const games = filterGames(all, { query: q, store });
+  const genres = genreCounts(all);
+  const genre = genero && genres.some((g) => g.genre === genero) ? genero : null;
+  const games = sortGames(filterGames(all, { query: q, store, genre: genre ?? undefined, multiStore }), sort);
+  const multiStoreCount = all.filter((g) => g.stores.length > 1).length;
   const steamSync = syncs.find((s) => s.store === 'STEAM');
   const dateFmt = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -37,6 +38,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     const p = new URLSearchParams();
     if (q) p.set('q', q);
     if (s) p.set('loja', s.toLowerCase());
+    if (ordem && sort !== 'nome') p.set('ordem', sort);
+    if (genre) p.set('genero', genre);
+    if (multiStore) p.set('filtro', 'varias-lojas');
     const qs = p.toString();
     return qs ? `/biblioteca?${qs}` : '/biblioteca';
   };
@@ -87,6 +91,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
         <form role="search" className="mb-6 flex flex-wrap gap-2">
           {store && <input type="hidden" name="loja" value={store.toLowerCase()} />}
+          {sort !== 'nome' && <input type="hidden" name="ordem" value={sort} />}
+          {genre && <input type="hidden" name="genero" value={genre} />}
+          {multiStore && <input type="hidden" name="filtro" value="varias-lojas" />}
           <input
             name="q"
             type="search"
@@ -101,10 +108,27 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           </div>
         </form>
 
+        <LibraryControls
+          t={t}
+          locale={locale}
+          sort={sort}
+          genre={genre}
+          multiStore={multiStore}
+          genres={genres}
+          multiStoreCount={multiStoreCount}
+          shown={games.length}
+        />
+
         {games.length === 0 ? (
           <p className="py-24 text-center text-dust">{t.noGames}</p>
         ) : (
-          <LibraryGrid key={`${store ?? 'all'}:${q ?? ''}`} visibleKeys={games.length === all.length ? null : games.map((g) => g.key)} all={all} t={t} locale={locale} />
+          <LibraryGrid
+            key={`${store ?? 'all'}:${q ?? ''}:${sort}:${genre ?? ''}:${multiStore}`}
+            visibleKeys={games.length === all.length && sort === 'nome' ? null : games.map((g) => g.key)}
+            all={all}
+            t={t}
+            locale={locale}
+          />
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">

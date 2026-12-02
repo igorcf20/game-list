@@ -1,5 +1,5 @@
 import type { Game, Store } from '@prisma/client';
-import { countByStore, filterGames, unifyEntries, type EntryWithGame } from '@/lib/library/query';
+import { countByStore, filterGames, genreCounts, parseSort, sortGames, unifyEntries, type EntryWithGame } from '@/lib/library/query';
 import { normalizeTitle } from '@/lib/titles';
 
 let n = 0;
@@ -162,5 +162,66 @@ describe('detalhes do card', () => {
     const [g] = unifyEntries([entry('GOG', 'Obscuro')]);
     expect(g.details).toEqual({ criticRating: null, criticCount: null, userRating: null, userCount: null, year: null, genres: [], steam: null });
     expect(g.entries[0].direct).toBe(false);
+  });
+});
+
+describe('ordenar e filtrar', () => {
+  const withGame = (store: Store, title: string, extra: Partial<Game>, addedAt = 0, steamId?: string) => ({
+    ...entry(store, title, null, { game: { ...game(Math.floor(Math.random() * 1e9), title), ...extra } }),
+    addedAt: new Date(addedAt),
+    ...(steamId && { storeGameId: steamId }),
+  });
+  const lib = () =>
+    unifyEntries(
+      [
+        withGame('STEAM', 'Alfa', { criticRating: 70, releaseDate: new Date('2010-01-01'), genres: ['Indie'] }, 3, '1'),
+        withGame('STEAM', 'Bravo', { criticRating: 95, releaseDate: new Date('2020-01-01'), genres: ['Shooter', 'Indie'] }, 1, '2'),
+        withGame('GOG', 'Charlie', { genres: ['Shooter'] }, 2),
+        withGame('STEAM', 'Delta', { criticRating: 95 }, 0, '4'),
+        entry('GOG', 'Alfa'),
+      ],
+      new Map([
+        ['1', { positive: 95, total: 100 }],
+        ['2', { positive: 950, total: 1000 }],
+        ['4', { positive: 50, total: 100 }],
+      ]),
+    );
+
+  test('nome é o padrão e valor desconhecido vira nome', () => {
+    expect(parseSort(undefined)).toBe('nome');
+    expect(parseSort('x')).toBe('nome');
+    expect(parseSort('steam')).toBe('steam');
+  });
+
+  test('crítica: maior primeiro, empate por nome, sem nota no fim', () => {
+    expect(sortGames(lib(), 'critica').map((g) => g.title)).toEqual(['Bravo', 'Delta', 'Alfa', 'Charlie']);
+  });
+
+  test('Steam: mesmo %, mais avaliações na frente', () => {
+    expect(sortGames(lib(), 'steam').map((g) => g.title)).toEqual(['Bravo', 'Alfa', 'Delta', 'Charlie']);
+  });
+
+  test('ano e recentes', () => {
+    expect(sortGames(lib(), 'ano').map((g) => g.title)).toEqual(['Bravo', 'Alfa', 'Charlie', 'Delta']);
+    expect(sortGames(lib(), 'recentes').map((g) => g.title)[0]).toBe('Alfa');
+  });
+
+  test('não altera a lista original', () => {
+    const l = lib();
+    const before = l.map((g) => g.key);
+    sortGames(l, 'critica');
+    expect(l.map((g) => g.key)).toEqual(before);
+  });
+
+  test('filtra por gênero e por mais de uma loja', () => {
+    expect(filterGames(lib(), { genre: 'Shooter' }).map((g) => g.title).sort()).toEqual(['Bravo', 'Charlie']);
+    expect(filterGames(lib(), { multiStore: true }).map((g) => g.title)).toEqual(['Alfa']);
+  });
+
+  test('gêneros mais comuns primeiro', () => {
+    expect(genreCounts(lib())).toEqual([
+      { genre: 'Indie', count: 2 },
+      { genre: 'Shooter', count: 2 },
+    ]);
   });
 });

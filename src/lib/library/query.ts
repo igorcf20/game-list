@@ -23,6 +23,8 @@ export type UnifiedGame = {
   /** O usuário juntou ou separou este card à mão. */
   manual: boolean;
   details: GameDetails;
+  /** Quando o jogo entrou na biblioteca (a entrada mais recente), em ms. */
+  addedAt: number;
 };
 
 type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set<string> };
@@ -74,6 +76,7 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
         stores: [...new Set(g.items.map((e) => e.store))],
         entries: g.items.map((e) => ({ id: e.id, store: e.store, title: e.title, ...storePageLink(e, links) })),
         manual: g.manual,
+        addedAt: Math.max(...g.items.map((e) => e.addedAt.getTime())),
         details: {
           criticRating: game?.criticRating != null ? Math.round(game.criticRating) : null,
           criticCount: game?.criticRatingCount ?? null,
@@ -88,13 +91,59 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-export function filterGames(games: UnifiedGame[], opts: { query?: string; store?: Store }): UnifiedGame[] {
+export type FilterOpts = { query?: string; store?: Store; genre?: string; multiStore?: boolean };
+
+export function filterGames(games: UnifiedGame[], opts: FilterOpts): UnifiedGame[] {
   const q = opts.query ? normalizeTitle(opts.query) : '';
   return games.filter(
     (g) =>
       (!q || normalizeTitle(g.title).includes(q) || g.entries.some((e) => normalizeTitle(e.title).includes(q))) &&
-      (!opts.store || g.stores.includes(opts.store)),
+      (!opts.store || g.stores.includes(opts.store)) &&
+      (!opts.genre || g.details.genres.includes(opts.genre)) &&
+      (!opts.multiStore || g.stores.length > 1),
   );
+}
+
+export const SORT_KEYS = ['nome', 'critica', 'steam', 'ano', 'recentes'] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
+
+export function parseSort(raw: string | undefined): SortKey {
+  return SORT_KEYS.includes(raw as SortKey) ? (raw as SortKey) : 'nome';
+}
+
+const steamPct = (g: UnifiedGame) => (g.details.steam ? g.details.steam.positive / g.details.steam.total : null);
+
+/**
+ * Ordena sem mudar a lista original. Notas e ano: maior primeiro, sem nota no fim.
+ * Steam: % de positivas, com desempate pelo nº de avaliações (95% de 20 fica atrás de 95% de 20 mil).
+ */
+export function sortGames(games: UnifiedGame[], key: SortKey): UnifiedGame[] {
+  const byTitle = (a: UnifiedGame, b: UnifiedGame) => a.title.localeCompare(b.title);
+  const desc =
+    (pick: (g: UnifiedGame) => number | null, tie: (g: UnifiedGame) => number = () => 0) =>
+    (a: UnifiedGame, b: UnifiedGame) => {
+      const x = pick(a);
+      const y = pick(b);
+      if (x === null && y === null) return byTitle(a, b);
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return y - x || tie(b) - tie(a) || byTitle(a, b);
+    };
+  const cmp: Record<SortKey, (a: UnifiedGame, b: UnifiedGame) => number> = {
+    nome: byTitle,
+    critica: desc((g) => g.details.criticRating),
+    steam: desc(steamPct, (g) => g.details.steam?.total ?? 0),
+    ano: desc((g) => g.details.year),
+    recentes: desc((g) => g.addedAt),
+  };
+  return [...games].sort(cmp[key]);
+}
+
+/** Gêneros presentes na biblioteca, os mais comuns primeiro. */
+export function genreCounts(games: UnifiedGame[]): { genre: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const g of games) for (const genre of g.details.genres) counts.set(genre, (counts.get(genre) ?? 0) + 1);
+  return [...counts].map(([genre, count]) => ({ genre, count })).sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre));
 }
 
 export function countByStore(games: UnifiedGame[]): Record<Store, number> {
