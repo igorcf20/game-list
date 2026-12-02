@@ -12,6 +12,10 @@ const g = (over: Partial<UnifiedGame> = {}): UnifiedGame => ({
   ],
   manual: false,
   addedAt: 0,
+  playtimeMinutes: null,
+  playtimeRecent: null,
+  igdbId: null,
+  similarIds: [],
   details: { criticRating: 93, criticCount: 41, userRating: 90, userCount: 10, year: 2020, genres: ['Indie', 'RPG'], steam: { positive: 97, total: 100 } },
   ...over,
 });

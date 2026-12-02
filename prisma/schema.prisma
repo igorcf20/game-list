@@ -43,6 +43,10 @@ model LibraryEntry {
   coverUrl        String?
   /// Página do jogo na loja, quando a extensão sabe (GOG, Amazon).
   storeUrl        String?
+  /// Minutos jogados (hoje só a Steam informa). Nulo = a loja não diz.
+  playtimeMinutes Int?
+  /// Minutos jogados nas últimas 2 semanas (Steam).
+  playtimeRecent  Int?
   addedAt         DateTime @default(now())
   /// Jogo da IGDB, copiado de StoreGameMatch.
   igdbId          Int?
@@ -71,6 +75,8 @@ model Game {
   genres                String[]
   /// Páginas oficiais do jogo nas lojas, segundo a IGDB: { STEAM?, GOG?, EPIC?, AMAZON? }.
   storeLinks            Json?
+  /// Jogos parecidos segundo a IGDB (ids).
+  similarIds            Int[]
   updatedAt             DateTime         @updatedAt
   entries   LibraryEntry[]
   matches   StoreGameMatch[]

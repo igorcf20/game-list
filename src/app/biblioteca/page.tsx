@@ -9,7 +9,7 @@ import { STORES, parseStore } from '@/lib/library/stores';
 import { getMessages } from '@/i18n/server';
 import type { Messages } from '@/i18n/messages';
 import { StoreLogo, storeLabel } from '@/components/store-logo';
-import { LanguageSwitch } from '@/app/language-switch';
+import { AppHeader } from '@/components/app-header';
 import { SyncButton } from './sync-button';
 import { DeleteAccountButton } from './delete-account';
 import { LibraryGrid } from './library-grid';
@@ -47,20 +47,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-x-10 px-5 sm:px-8 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <header className="col-span-full flex flex-wrap items-center justify-between gap-4 py-6">
-        <Link href="/biblioteca" className="text-2xl font-bold tracking-tight [font-stretch:85%]">
-          {t.appName}
-        </Link>
-        <div className="flex items-center gap-3">
-          <LanguageSwitch current={locale} />
-          <span className="hidden text-sm text-dust sm:inline">{user.displayName}</span>
-          <form action="/api/auth/logout" method="post">
-            <button className="rounded-lg px-3 py-2 text-sm text-dust transition hover:bg-plank hover:text-chalk">
-              {t.signOut}
-            </button>
-          </form>
-        </div>
-      </header>
+      <AppHeader t={t} locale={locale} userName={user.displayName} current="/biblioteca" />
 
       <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
         <h2 className="mb-2 text-sm font-semibold text-dust">{t.storesHeading}</h2>

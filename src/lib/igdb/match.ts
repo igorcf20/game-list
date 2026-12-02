@@ -145,3 +145,23 @@ export async function refreshStaleGames(client: IgdbClient, opts: { limit?: numb
   }
   return { refreshed };
 }
+
+/** Traz para o cache os jogos parecidos (sugestões) dos jogos que estão em alguma biblioteca. */
+export async function fetchMissingSimilar(client: IgdbClient, opts: { limit?: number; now?: Date } = {}) {
+  const now = opts.now ?? new Date();
+  const missing = await db.$queryRaw<{ id: number }[]>`
+    SELECT DISTINCT s.id
+    FROM "Game" g
+    CROSS JOIN LATERAL unnest(g."similarIds") AS s(id)
+    WHERE EXISTS (SELECT 1 FROM "LibraryEntry" e WHERE e."igdbId" = g."id")
+      AND NOT EXISTS (SELECT 1 FROM "Game" x WHERE x."id" = s.id)
+    LIMIT ${opts.limit ?? 300}`;
+  let fetched = 0;
+  for (let i = 0; i < missing.length; i += IDS_PER_QUERY) {
+    const ids = missing.slice(i, i + IDS_PER_QUERY).map((m) => m.id);
+    const rows = await client.query<IgdbGame[]>('games', `fields ${GAME_FIELDS}; where id = (${ids.join(',')}); limit 500;`);
+    await upsertGames(rows, now);
+    fetched += rows.length;
+  }
+  return { fetched };
+}

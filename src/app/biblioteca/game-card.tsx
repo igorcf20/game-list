@@ -3,6 +3,9 @@
 import type { Store } from '@prisma/client';
 import { useState } from 'react';
 import { StoreLogo } from '@/components/store-logo';
+import { scoreTone } from '@/lib/library/score';
+
+export { scoreTone };
 
 export function Cover({ title, coverUrl, className = '' }: { title: string; coverUrl: string | null; className?: string }) {
   const [broken, setBroken] = useState(false);
@@ -70,7 +73,3 @@ export function GameCard({
   );
 }
 
-/** Cor da nota: verde a partir de 75, amarelo de 50 a 74, vermelho abaixo de 50. */
-export function scoreTone(n: number) {
-  return n >= 75 ? 'text-good' : n >= 50 ? 'text-mid' : 'text-bad';
-}

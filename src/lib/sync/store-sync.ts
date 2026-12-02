@@ -5,7 +5,14 @@ import { applyKnownMatches } from '@/lib/igdb/match';
 
 const BATCH = 1000;
 
-export type StoreGame = { id: string; title: string; coverUrl: string | null; storeUrl?: string | null };
+export type StoreGame = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  storeUrl?: string | null;
+  playtimeMinutes?: number | null;
+  playtimeRecent?: number | null;
+};
 
 export type StoreLibraryResult =
   | { status: 'OK'; games: StoreGame[] }
@@ -59,7 +66,7 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
     async (tx) => {
       const existing = await tx.libraryEntry.findMany({
         where: { userId, store },
-        select: { id: true, storeGameId: true, title: true, coverUrl: true, storeUrl: true },
+        select: { id: true, storeGameId: true, title: true, coverUrl: true, storeUrl: true, playtimeMinutes: true, playtimeRecent: true },
       });
       const existingIds = new Set(existing.map((e) => e.storeGameId));
 
@@ -70,18 +77,27 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
 
       const changed = existing.flatMap((e) => {
         const g = incoming.get(e.storeGameId);
-        return g && (g.title !== e.title || g.coverUrl !== e.coverUrl || (g.storeUrl ?? null) !== e.storeUrl)
+        return g &&
+          (g.title !== e.title ||
+            g.coverUrl !== e.coverUrl ||
+            (g.storeUrl ?? null) !== e.storeUrl ||
+            (g.playtimeMinutes ?? null) !== e.playtimeMinutes ||
+            (g.playtimeRecent ?? null) !== e.playtimeRecent)
           ? [{ ...g, id: e.id }]
           : [];
       });
       for (let i = 0; i < changed.length; i += BATCH) {
         const rows = changed
           .slice(i, i + BATCH)
-          .map((c) => Prisma.sql`(${c.id}, ${c.title}, ${normalizeTitle(c.title)}, ${c.coverUrl}, ${c.storeUrl ?? null})`);
+          .map(
+            (c) =>
+              Prisma.sql`(${c.id}, ${c.title}, ${normalizeTitle(c.title)}, ${c.coverUrl}, ${c.storeUrl ?? null}, ${c.playtimeMinutes ?? null}::int, ${c.playtimeRecent ?? null}::int)`,
+          );
         await tx.$executeRaw`
           UPDATE "LibraryEntry" AS e
-          SET "title" = v.title, "normalizedTitle" = v.normalized, "coverUrl" = v.cover, "storeUrl" = v.link
-          FROM (VALUES ${Prisma.join(rows)}) AS v(id, title, normalized, cover, link)
+          SET "title" = v.title, "normalizedTitle" = v.normalized, "coverUrl" = v.cover, "storeUrl" = v.link,
+            "playtimeMinutes" = v.played, "playtimeRecent" = v.recent
+          FROM (VALUES ${Prisma.join(rows)}) AS v(id, title, normalized, cover, link, played, recent)
           WHERE e."id" = v.id`;
       }
 
@@ -96,6 +112,8 @@ async function writeLibrary(userId: string, store: Store, incoming: Map<string, 
             normalizedTitle: normalizeTitle(g.title),
             coverUrl: g.coverUrl,
             storeUrl: g.storeUrl ?? null,
+            playtimeMinutes: g.playtimeMinutes ?? null,
+            playtimeRecent: g.playtimeRecent ?? null,
           })),
           skipDuplicates: true,
         });
