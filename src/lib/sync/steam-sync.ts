@@ -13,6 +13,12 @@ export async function syncSteamLibrary(
   if (result.status !== 'OK') return syncStoreLibrary(userId, 'STEAM', result);
   return syncStoreLibrary(userId, 'STEAM', {
     status: 'OK',
-    games: result.games.map((g) => ({ id: String(g.appId), title: g.title, coverUrl: g.coverUrl })),
+    games: result.games.map((g) => ({
+      id: String(g.appId),
+      title: g.title,
+      coverUrl: g.coverUrl,
+      playtimeMinutes: g.playtimeMinutes,
+      playtimeRecent: g.playtimeRecent,
+    })),
   });
 }

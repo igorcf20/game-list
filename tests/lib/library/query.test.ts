@@ -19,6 +19,8 @@ function entry(
     normalizedTitle: normalizeTitle(title),
     coverUrl,
     storeUrl: null,
+    playtimeMinutes: null,
+    playtimeRecent: null,
     addedAt: new Date(0),
     igdbId: extra.game?.id ?? null,
     game: extra.game ?? null,
@@ -73,7 +75,7 @@ test('conta jogos por loja', () => {
 
 const game = (id: number, name: string, coverUrl: string | null = null): Game => ({
   id, name, slug: null, coverUrl, updatedAt: new Date(0), criticRating: null, criticRatingCount: null,
-  userRating: null, userRatingCount: null, releaseDate: null, genres: [], storeLinks: null,
+  userRating: null, userRatingCount: null, releaseDate: null, genres: [], storeLinks: null, similarIds: [],
 });
 
 describe('IGDB', () => {

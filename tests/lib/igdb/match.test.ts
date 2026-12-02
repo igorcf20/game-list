@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { IgdbClient } from '@/lib/igdb/client';
-import { matchPendingGames, pickByName, refreshStaleGames, type IgdbGame } from '@/lib/igdb/match';
+import { fetchMissingSimilar, matchPendingGames, pickByName, refreshStaleGames, type IgdbGame } from '@/lib/igdb/match';
 import { syncStoreLibrary } from '@/lib/sync/store-sync';
 import { makeUser, resetDb } from '../../helpers/db';
 
@@ -191,4 +191,19 @@ describe('detalhes do jogo', () => {
     expect(await refreshStaleGames(client, { now: new Date('2026-11-20T00:00:00Z') })).toEqual({ refreshed: 1 });
     expect((await db.game.findUnique({ where: { id: HADES.id } }))?.criticRating).toBe(93.4);
   });
+});
+
+test('traz para o cache os jogos parecidos dos jogos das bibliotecas, uma vez', async () => {
+  const u = await makeUser();
+  await syncStoreLibrary(u.id, 'STEAM', ok(['1145360', 'Hades']));
+  const withSimilar = { ...HADES, similar_games: [DOOM_ETERNAL.id, DOOM_93.id, -1] };
+  await matchPendingGames(fakeIgdb({ external: { '1:1145360': HADES.id }, games: [withSimilar] }).client);
+  expect((await db.game.findUnique({ where: { id: HADES.id } }))?.similarIds).toEqual([DOOM_ETERNAL.id, DOOM_93.id]);
+
+  const { client, bodies } = fakeIgdb({ games: [DOOM_ETERNAL, DOOM_93] });
+  expect(await fetchMissingSimilar(client)).toEqual({ fetched: 2 });
+  expect(await db.game.count()).toBe(3);
+  bodies.length = 0;
+  expect(await fetchMissingSimilar(client)).toEqual({ fetched: 0 });
+  expect(bodies).toHaveLength(0);
 });

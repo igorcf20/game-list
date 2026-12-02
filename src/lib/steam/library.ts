@@ -1,5 +1,5 @@
 import { STEAM_TIMEOUT_MS } from '@/lib/steam/openid';
-export type SteamGame = { appId: number; title: string; coverUrl: string };
+export type SteamGame = { appId: number; title: string; coverUrl: string; playtimeMinutes: number; playtimeRecent: number };
 
 export type SteamLibraryResult =
   | { status: 'OK'; games: SteamGame[] }
@@ -33,11 +33,16 @@ export async function fetchSteamOwnedGames(
     const response = data?.response;
     // Perfil com "Detalhes de jogos" privado: a Steam devolve response vazio, sem game_count.
     if (!response || typeof response.game_count !== 'number') return { status: 'PRIVATE' };
-    const games: SteamGame[] = (response.games ?? []).map((g: { appid: number; name?: string }) => ({
-      appId: g.appid,
-      title: g.name || `App ${g.appid}`,
-      coverUrl: steamCoverUrl(g.appid),
-    }));
+    const minutes = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+    const games: SteamGame[] = (response.games ?? []).map(
+      (g: { appid: number; name?: string; playtime_forever?: number; playtime_2weeks?: number }) => ({
+        appId: g.appid,
+        title: g.name || `App ${g.appid}`,
+        coverUrl: steamCoverUrl(g.appid),
+        playtimeMinutes: minutes(g.playtime_forever),
+        playtimeRecent: minutes(g.playtime_2weeks),
+      }),
+    );
     return { status: 'OK', games };
   } catch (err) {
     return { status: 'ERROR', error: err instanceof Error ? err.message : String(err) };

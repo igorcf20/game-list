@@ -25,6 +25,11 @@ export type UnifiedGame = {
   details: GameDetails;
   /** Quando o jogo entrou na biblioteca (a entrada mais recente), em ms. */
   addedAt: number;
+  /** Minutos jogados somando as lojas que informam (Steam). Nulo se nenhuma informa. */
+  playtimeMinutes: number | null;
+  playtimeRecent: number | null;
+  igdbId: number | null;
+  similarIds: number[];
 };
 
 type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set<string> };
@@ -77,6 +82,10 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
         entries: g.items.map((e) => ({ id: e.id, store: e.store, title: e.title, ...storePageLink(e, links) })),
         manual: g.manual,
         addedAt: Math.max(...g.items.map((e) => e.addedAt.getTime())),
+        playtimeMinutes: sumKnown(g.items.map((e) => e.playtimeMinutes)),
+        playtimeRecent: sumKnown(g.items.map((e) => e.playtimeRecent)),
+        igdbId: game?.id ?? null,
+        similarIds: game?.similarIds ?? [],
         details: {
           criticRating: game?.criticRating != null ? Math.round(game.criticRating) : null,
           criticCount: game?.criticRatingCount ?? null,
@@ -89,6 +98,11 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+function sumKnown(values: (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v !== null);
+  return known.length ? known.reduce((a, b) => a + b, 0) : null;
 }
 
 export type FilterOpts = { query?: string; store?: Store; genre?: string; multiStore?: boolean };

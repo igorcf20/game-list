@@ -3,7 +3,7 @@ import { fetchSteamOwnedGames } from '@/lib/steam/library';
 const ok = (body: unknown) => vi.fn().mockResolvedValue(Response.json(body));
 
 test('lista jogos com capa', async () => {
-  const body = { response: { game_count: 1, games: [{ appid: 620, name: 'Portal 2' }] } };
+  const body = { response: { game_count: 1, games: [{ appid: 620, name: 'Portal 2', playtime_forever: 1234, playtime_2weeks: 60 }] } };
   const r = await fetchSteamOwnedGames('76561197960435530', 'KEY', ok(body));
   expect(r).toEqual({
     status: 'OK',
@@ -12,6 +12,8 @@ test('lista jogos com capa', async () => {
         appId: 620,
         title: 'Portal 2',
         coverUrl: 'https://cdn.cloudflare.steamstatic.com/steam/apps/620/library_600x900.jpg',
+        playtimeMinutes: 1234,
+        playtimeRecent: 60,
       },
     ],
   });
@@ -63,4 +65,13 @@ test('a chamada à Steam tem tempo limite', async () => {
   const f = ok({ response: { game_count: 0 } });
   await fetchSteamOwnedGames('765', 'KEY', f);
   expect(f.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+});
+
+test('tempo de jogo ausente ou estranho vira zero', async () => {
+  const body = { response: { game_count: 2, games: [{ appid: 1, name: 'A' }, { appid: 2, name: 'B', playtime_forever: -5, playtime_2weeks: 'x' }] } };
+  const r = await fetchSteamOwnedGames('765', 'KEY', ok(body));
+  expect(r.status === 'OK' && r.games.map((g) => [g.playtimeMinutes, g.playtimeRecent])).toEqual([
+    [0, 0],
+    [0, 0],
+  ]);
 });

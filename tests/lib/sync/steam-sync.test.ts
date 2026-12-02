@@ -7,6 +7,8 @@ const game = (appId: number, title = `Game ${appId}`): SteamGame => ({
   appId,
   title,
   coverUrl: `https://cdn/${appId}.jpg`,
+  playtimeMinutes: 0,
+  playtimeRecent: 0,
 });
 const okWith = (...games: SteamGame[]) => async (): Promise<SteamLibraryResult> => ({ status: 'OK', games });
 
@@ -108,3 +110,12 @@ test('5.000 títulos alterados de uma vez em menos de 10 s', async () => {
   const one = await db.libraryEntry.findFirstOrThrow({ where: { userId: u.id, storeGameId: '42' } });
   expect(one).toMatchObject({ title: 'Game 42 Remastered', normalizedTitle: 'game 42 remastered', coverUrl: 'https://cdn/42.jpg?v=2' });
 }, 30_000);
+
+test('guarda e atualiza o tempo de jogo', async () => {
+  const u = await makeUser();
+  const lib = (m: number, r: number): SteamLibraryResult => ({ status: 'OK', games: [{ ...game(620), playtimeMinutes: m, playtimeRecent: r }] });
+  await syncSteamLibrary(u.id, async () => lib(100, 10));
+  expect(await db.libraryEntry.findFirst({ where: { userId: u.id } })).toMatchObject({ playtimeMinutes: 100, playtimeRecent: 10 });
+  await syncSteamLibrary(u.id, async () => lib(160, 60));
+  expect(await db.libraryEntry.findFirst({ where: { userId: u.id } })).toMatchObject({ playtimeMinutes: 160, playtimeRecent: 60 });
+});
