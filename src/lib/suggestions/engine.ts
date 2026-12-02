@@ -6,7 +6,8 @@ export type Reason =
   | { kind: 'genre'; genre: string }
   | { kind: 'similar'; to: string }
   | { kind: 'quality'; score: number }
-  | { kind: 'library' };
+  | { kind: 'library' }
+  | { kind: 'want' };
 
 export type OwnedSuggestion = { game: UnifiedGame; reason: Reason; score: number };
 export type NewSuggestion = {
@@ -24,6 +25,8 @@ export type Favorite = { game: UnifiedGame; hours: number; recentHours: number }
 export type Suggestions = {
   hasPlaytime: boolean;
   favorites: Favorite[];
+  /** Jogos marcados como "Jogando". */
+  playing: UnifiedGame[];
   topGenres: string[];
   backlog: OwnedSuggestion[];
   discover: NewSuggestion[];
@@ -37,11 +40,18 @@ const LIMIT = 12;
  * não apagar o resto) mais um bônus para o que está jogando agora. Sem tempo de jogo em nenhuma loja,
  * cada jogo da biblioteca conta igual.
  */
+// O que o usuário diz do jogo ajusta o peso: terminar conta a favor, abandonar quase anula.
+const STATUS_FACTOR = { FINISHED: 1.3, PLAYING: 1, WANT: 1, ABANDONED: 0.2 } as const;
+
 function weightOf(g: UnifiedGame, hasPlaytime: boolean): number {
-  if (!hasPlaytime) return 1;
-  if (g.playtimeMinutes === null) return 0.3; // loja que não informa: conta pouco
-  return Math.log2(1 + g.playtimeMinutes / 60) + Math.log2(1 + (g.playtimeRecent ?? 0) / 60);
+  const factor = g.status ? STATUS_FACTOR[g.status] : 1;
+  if (!hasPlaytime) return factor;
+  if (g.playtimeMinutes === null) return 0.3 * factor; // loja que não informa: conta pouco
+  return (Math.log2(1 + g.playtimeMinutes / 60) + Math.log2(1 + (g.playtimeRecent ?? 0) / 60)) * factor;
 }
+
+// Bônus para o que o usuário marcou como "Quero jogar".
+const WANT_BONUS = 0.25;
 
 function hasInfo(g: UnifiedGame) {
   return g.details.genres.length > 0 || g.details.criticRating !== null || g.details.userRating !== null || g.details.steam !== null;
@@ -82,30 +92,43 @@ export function buildSuggestions(library: UnifiedGame[], catalog: Game[]): Sugge
         .map((g) => ({ game: g, hours: Math.round((g.playtimeMinutes ?? 0) / 60), recentHours: Math.round((g.playtimeRecent ?? 0) / 60) }))
     : [];
 
+  const playing = library
+    .filter((g) => g.status === 'PLAYING')
+    .sort((a, b) => (b.playtimeRecent ?? 0) - (a.playtimeRecent ?? 0) || a.title.localeCompare(b.title));
+
   // Você já tem: com tempo de jogo, só o que foi jogado menos de 1 h; sem, a biblioteca toda.
+  // O que o usuário já marcou como jogando, terminado ou abandonado sai; "Quero jogar" sempre entra.
   const ranked = library
-    .filter((g) => (hasPlaytime ? g.playtimeMinutes !== null && g.playtimeMinutes < UNPLAYED_MAX_MINUTES : true))
+    .filter((g) =>
+      g.status === 'WANT' ? true : g.status === null && (hasPlaytime ? g.playtimeMinutes !== null && g.playtimeMinutes < UNPLAYED_MAX_MINUTES : true),
+    )
     .map((g): OwnedSuggestion => {
       const a = affinity(g.details.genres);
       const q = quality(g.details);
-      const reason: Reason =
-        a.best && a.value >= 0.5 ? { kind: 'genre', genre: a.best } : g.details.criticRating !== null && q >= 0.85 ? { kind: 'quality', score: g.details.criticRating } : { kind: 'library' };
-      return { game: g, reason, score: a.value * 0.6 + q * 0.4 };
+      const want = g.status === 'WANT';
+      const reason: Reason = want
+        ? { kind: 'want' }
+        : a.best && a.value >= 0.5
+          ? { kind: 'genre', genre: a.best }
+          : g.details.criticRating !== null && q >= 0.85
+            ? { kind: 'quality', score: g.details.criticRating }
+            : { kind: 'library' };
+      return { game: g, reason, score: a.value * 0.6 + q * 0.4 + (want ? WANT_BONUS : 0) };
     })
     .sort((x, y) => y.score - x.score || x.game.title.localeCompare(y.game.title));
   // Jogo sem gênero nem nota não diz nada sobre o gosto: só entra se faltar sugestão com informação.
-  const informative = ranked.filter((b) => hasInfo(b.game));
+  const informative = ranked.filter((b) => hasInfo(b.game) || b.game.status === 'WANT');
   const backlog =
     informative.length >= 4
       ? informative.slice(0, LIMIT)
-      : [...informative, ...ranked.filter((b) => !hasInfo(b.game))].slice(0, Math.max(informative.length, 6));
+      : [...informative, ...ranked.filter((b) => !hasInfo(b.game) && b.game.status !== 'WANT')].slice(0, Math.max(informative.length, 6));
 
   // Para descobrir: parecidos (IGDB) com os jogos que mais pesam, que o usuário ainda não tem.
   const owned = new Set(library.flatMap((g) => (g.igdbId === null ? [] : [g.igdbId])));
   const ownedTitles = new Set(library.map((g) => g.title.toLowerCase()));
   const byId = new Map(catalog.map((c) => [c.id, c]));
   const sources = [...library]
-    .filter((g) => g.similarIds.length > 0)
+    .filter((g) => g.similarIds.length > 0 && g.status !== 'ABANDONED')
     .sort((a, b) => weights.get(b.key)! - weights.get(a.key)!)
     .slice(0, 15);
   const votes = new Map<number, { score: number; from: string; fromWeight: number }>();
@@ -143,7 +166,7 @@ export function buildSuggestions(library: UnifiedGame[], catalog: Game[]): Sugge
     .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
     .slice(0, LIMIT);
 
-  return { hasPlaytime, favorites, topGenres, backlog, discover };
+  return { hasPlaytime, favorites, playing, topGenres, backlog, discover };
 }
 
 /** Ids da IGDB que a página precisa buscar no cache para montar "Para descobrir". */

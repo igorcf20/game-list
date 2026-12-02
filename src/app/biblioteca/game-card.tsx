@@ -1,6 +1,6 @@
 'use client';
 
-import type { Store } from '@prisma/client';
+import type { PlayStatus, Store } from '@prisma/client';
 import { useState } from 'react';
 import { StoreLogo } from '@/components/store-logo';
 import { scoreTone } from '@/lib/library/score';
@@ -26,6 +26,8 @@ export function GameCard({
   index,
   criticRating,
   criticLabel,
+  status,
+  statusLabel,
   onOpen,
 }: {
   title: string;
@@ -34,6 +36,8 @@ export function GameCard({
   index: number;
   criticRating: number | null;
   criticLabel: string;
+  status?: PlayStatus | null;
+  statusLabel?: string;
   onOpen: () => void;
 }) {
   return (
@@ -66,6 +70,12 @@ export function GameCard({
               {criticRating}
             </span>
           )}
+          {status && statusLabel && (
+            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-md bg-shelf/85 px-2 py-0.5 text-xs font-semibold shadow-md shadow-black/50 ring-1 ring-white/10 backdrop-blur-sm">
+              <StatusDot status={status} />
+              {statusLabel}
+            </span>
+          )}
         </div>
         <p className="mt-2 line-clamp-2 text-sm leading-snug font-medium">{title}</p>
       </button>
@@ -73,3 +83,14 @@ export function GameCard({
   );
 }
 
+
+const DOT: Record<PlayStatus, string> = {
+  WANT: 'bg-dust',
+  PLAYING: 'bg-good',
+  FINISHED: 'bg-glow',
+  ABANDONED: 'bg-bad',
+};
+
+export function StatusDot({ status }: { status: PlayStatus }) {
+  return <span aria-hidden className={`inline-block size-2 shrink-0 rounded-full ${DOT[status]}`} />;
+}

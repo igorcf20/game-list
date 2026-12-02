@@ -6,6 +6,11 @@ import type { Messages } from "@/i18n/messages";
 import type { Locale } from "@/i18n/locale";
 import { genreLabel } from "@/i18n/genres";
 import { SORT_KEYS, type SortKey } from "@/lib/library/query";
+import {
+  PLAY_STATUSES,
+  statusFilterSlug,
+  type StatusFilter,
+} from "@/lib/library/play-status";
 
 const selectClass =
   "min-w-0 max-w-full appearance-none rounded-xl border border-seam bg-plank py-2 pr-9 pl-3 text-sm text-chalk transition hover:border-dust focus:border-glow focus:outline-none";
@@ -39,6 +44,9 @@ export function LibraryControls({
   genres,
   multiStoreCount,
   shown,
+  status,
+  statusCounts,
+  showExport = true,
 }: {
   t: Messages;
   locale: Locale;
@@ -48,6 +56,9 @@ export function LibraryControls({
   genres: { genre: string; count: number }[];
   multiStoreCount: number;
   shown: number;
+  status: StatusFilter | null;
+  statusCounts: Record<StatusFilter, number>;
+  showExport?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -65,7 +76,8 @@ export function LibraryControls({
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }),
     );
   };
-  const filtered = genre !== null || multiStore;
+  const filtered = genre !== null || multiStore || status !== null;
+  const anyStatus = PLAY_STATUSES.some((s) => statusCounts[s] > 0);
 
   return (
     <div
@@ -116,6 +128,30 @@ export function LibraryControls({
         </>
       )}
 
+      {anyStatus && (
+        <>
+          <label className="sr-only" htmlFor="status">
+            {t.statusLabel}
+          </label>
+          <span className="relative min-w-0">
+            <select
+              id="status"
+              value={status ? statusFilterSlug(status) : ""}
+              onChange={(e) => set({ status: e.target.value || null })}
+              className={selectClass}
+            >
+              <option value="">{t.allStatuses}</option>
+              {([...PLAY_STATUSES, "NONE"] as const).map((s) => (
+                <option key={s} value={statusFilterSlug(s)}>
+                  {t[`status_${s}`]} ({statusCounts[s]})
+                </option>
+              ))}
+            </select>
+            <Chevron />
+          </span>
+        </>
+      )}
+
       {multiStoreCount > 0 && (
         <button
           type="button"
@@ -135,7 +171,7 @@ export function LibraryControls({
       {filtered && (
         <button
           type="button"
-          onClick={() => set({ genero: null, filtro: null })}
+          onClick={() => set({ genero: null, filtro: null, status: null })}
           className="px-2 py-2 text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk"
         >
           {t.clearFilters}
@@ -149,13 +185,15 @@ export function LibraryControls({
             shown.toLocaleString(locale === "pt" ? "pt-BR" : "en-US"),
           )}
         </span>
-        <a
-          href="/api/export"
-          download
-          className="underline decoration-seam underline-offset-4 hover:text-chalk"
-        >
-          {t.exportCsv}
-        </a>
+        {showExport && (
+          <a
+            href="/api/export"
+            download
+            className="underline decoration-seam underline-offset-4 hover:text-chalk"
+          >
+            {t.exportCsv}
+          </a>
+        )}
       </span>
     </div>
   );

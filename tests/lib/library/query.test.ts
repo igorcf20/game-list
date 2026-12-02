@@ -1,5 +1,5 @@
-import type { Game, Store } from '@prisma/client';
-import { countByStore, filterGames, genreCounts, parseSort, sortGames, unifyEntries, type EntryWithGame } from '@/lib/library/query';
+import type { Game, PlayStatus, Store } from '@prisma/client';
+import { countByStatus, countByStore, filterGames, genreCounts, parseSort, sortGames, unifyEntries, type EntryWithGame } from '@/lib/library/query';
 import { normalizeTitle } from '@/lib/titles';
 
 let n = 0;
@@ -7,7 +7,7 @@ function entry(
   store: Store,
   title: string,
   coverUrl: string | null = null,
-  extra: { game?: Game; groupKey?: string } = {},
+  extra: { game?: Game; groupKey?: string; status?: PlayStatus } = {},
 ): EntryWithGame {
   n += 1;
   return {
@@ -25,6 +25,7 @@ function entry(
     igdbId: extra.game?.id ?? null,
     game: extra.game ?? null,
     groupKey: extra.groupKey ?? null,
+    playStatus: extra.status ?? null,
   };
 }
 
@@ -226,4 +227,17 @@ describe('ordenar e filtrar', () => {
       { genre: 'Shooter', count: 2 },
     ]);
   });
+});
+
+test('status do card: vale o mais forte entre as lojas, e filtra por status', () => {
+  const games = unifyEntries([
+    entry('STEAM', 'Hades', null, { status: 'WANT' }),
+    entry('EPIC', 'Hades', null, { status: 'FINISHED' }),
+    entry('STEAM', 'Celeste'),
+    entry('GOG', 'Inside', null, { status: 'ABANDONED' }),
+  ]);
+  expect(games.find((g) => g.title === 'Hades')?.status).toBe('FINISHED');
+  expect(filterGames(games, { status: 'FINISHED' }).map((g) => g.title)).toEqual(['Hades']);
+  expect(filterGames(games, { status: 'NONE' }).map((g) => g.title)).toEqual(['Celeste']);
+  expect(countByStatus(games)).toEqual({ WANT: 0, PLAYING: 0, FINISHED: 1, ABANDONED: 1, NONE: 1 });
 });

@@ -18,7 +18,7 @@ test('cron sincroniza só quem não sincroniza há mais de 24 h, e quem nunca si
   const now = new Date('2026-12-01T06:00:00Z');
   const old = await makeUser('1');
   const fresh = await makeUser('2');
-  const never = await makeUser('3');
+  await makeUser('3'); // nunca sincronizou
   await db.storeSync.createMany({
     data: [
       { userId: old.id, store: 'STEAM', status: 'OK', lastAttemptAt: new Date(+now - 30 * HOUR), gameCount: 0 },

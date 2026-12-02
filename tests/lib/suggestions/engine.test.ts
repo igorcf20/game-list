@@ -1,9 +1,9 @@
-import type { Game } from '@prisma/client';
+import type { Game, PlayStatus } from '@prisma/client';
 import type { UnifiedGame } from '@/lib/library/query';
 import { buildSuggestions, candidateIds } from '@/lib/suggestions/engine';
 
 let n = 0;
-function owned(title: string, o: { hours?: number | null; recent?: number; genres?: string[]; critic?: number | null; igdbId?: number; similar?: number[] } = {}): UnifiedGame {
+function owned(title: string, o: { hours?: number | null; recent?: number; genres?: string[]; critic?: number | null; igdbId?: number; similar?: number[]; status?: PlayStatus } = {}): UnifiedGame {
   n += 1;
   return {
     key: `k${n}`,
@@ -17,6 +17,7 @@ function owned(title: string, o: { hours?: number | null; recent?: number; genre
     playtimeRecent: (o.recent ?? 0) * 60,
     igdbId: o.igdbId ?? null,
     similarIds: o.similar ?? [],
+    status: o.status ?? null,
     details: { criticRating: o.critic ?? null, criticCount: null, userRating: null, userCount: null, year: null, genres: o.genres ?? [], steam: null },
   };
 }
@@ -89,7 +90,7 @@ test('sem tempo de jogo: usa a biblioteca inteira como gosto', () => {
 });
 
 test('biblioteca vazia não quebra', () => {
-  expect(buildSuggestions([], [])).toEqual({ hasPlaytime: false, favorites: [], topGenres: [], backlog: [], discover: [] });
+  expect(buildSuggestions([], [])).toEqual({ hasPlaytime: false, favorites: [], playing: [], topGenres: [], backlog: [], discover: [] });
 });
 
 test('ids candidatos sem repetição', () => {
@@ -104,4 +105,26 @@ test('"você já tem": jogo sem informação só completa a lista quando falta s
   expect(many).toEqual(['Bom 1', 'Bom 2', 'Bom 3', 'Bom 4']);
   const few = buildSuggestions([...base, informed(1), ...[1, 2, 3, 4, 5, 6].map(blank)], []).backlog.map((b) => b.game.title);
   expect(few).toEqual(['Bom 1', 'Vazio 1', 'Vazio 2', 'Vazio 3', 'Vazio 4', 'Vazio 5']);
+});
+
+test('status: terminado/abandonado/jogando saem do "você já tem"; "quero jogar" entra na frente', () => {
+  const lib = [
+    owned('Hades', { hours: 100, genres: ['RPG'] }),
+    owned('Celeste', { hours: 0, genres: ['RPG'], critic: 94, status: 'FINISHED' }),
+    owned('Inside', { hours: 0, genres: ['RPG'], critic: 93, status: 'ABANDONED' }),
+    owned('Hollow Knight', { hours: 0, genres: ['RPG'], critic: 90, status: 'PLAYING' }),
+    owned('Tunic', { hours: 0, genres: ['RPG'], critic: 85 }),
+    owned('Outer Wilds', { hours: 30, genres: ['Adventure'], critic: 85, status: 'WANT' }),
+  ];
+  const s = buildSuggestions(lib, []);
+  // "Quero jogar" entra mesmo com 30 h jogadas, e o bônus põe na frente.
+  expect(s.backlog.map((b) => b.game.title)).toEqual(['Outer Wilds', 'Tunic']);
+  expect(s.backlog[0].reason).toEqual({ kind: 'want' });
+  expect(s.playing.map((g) => g.title)).toEqual(['Hollow Knight']);
+});
+
+test('jogo abandonado não puxa parecidos', () => {
+  const lib = [owned('Hades', { hours: 100, igdbId: 1, similar: [10], status: 'ABANDONED' }), owned('Celeste', { hours: 1, igdbId: 2, similar: [11] })];
+  const s = buildSuggestions(lib, [catalogGame(10, 'Bastion'), catalogGame(11, 'Super Meat Boy')]);
+  expect(s.discover.map((d) => d.title)).toEqual(['Super Meat Boy']);
 });

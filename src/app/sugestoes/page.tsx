@@ -78,6 +78,26 @@ export default async function SuggestionsPage() {
         </Section>
       )}
 
+      {s.playing.length > 0 && (
+        <Section title={t.sugPlaying} help={t.sugPlayingHelp}>
+          <ul className="-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0">
+            {s.playing.map((g, i) => (
+              <li key={g.key} className="shelve w-36 shrink-0 snap-start sm:w-40" style={{ '--i': i } as React.CSSProperties}>
+                <Link href={`/biblioteca?q=${encodeURIComponent(g.title)}`} className="group block">
+                  <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-plank ring-1 ring-seam transition group-hover:-translate-y-1 group-hover:ring-glow/60">
+                    <Cover title={g.title} coverUrl={g.coverUrl} />
+                  </div>
+                  <p className="mt-2 line-clamp-1 text-sm font-medium">{g.title}</p>
+                  {(g.playtimeRecent ?? 0) >= 60 && (
+                    <p className="text-xs text-glow">{t.sugRecent.replace('{n}', nf.format(Math.round(g.playtimeRecent! / 60)))}</p>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {library.length > 0 && (
         <Section title={s.hasPlaytime ? t.sugBacklog : t.sugBacklogNoPlaytime} help={t.sugBacklogHelp}>
           {s.backlog.length === 0 ? (
@@ -174,6 +194,8 @@ function reasonText(r: Reason, t: Messages, locale: Locale): string {
       return t.reasonQuality.replace('{n}', String(r.score));
     case 'library':
       return t.reasonLibrary;
+    case 'want':
+      return t.reasonWant;
   }
 }
 
