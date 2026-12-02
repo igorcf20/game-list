@@ -8,7 +8,9 @@ import { LibraryControls } from '@/app/biblioteca/library-controls';
 import { StoreLogo } from '@/components/store-logo';
 import { loadLibrary } from '@/lib/library/load';
 import { publicProfileUser } from '@/lib/library/public-profile';
-import { countByStatus, countByStore, filterGames, genreCounts, parseSort, sortGames, type UnifiedGame } from '@/lib/library/query';
+import { countByStatus, countByStore, filterGames, genreCounts, parseSort, sortGames } from '@/lib/library/query';
+import { Cover } from '@/app/biblioteca/game-card';
+import { scoreTone } from '@/lib/library/score';
 import { parseStatusFilter, statusFilterSlug } from '@/lib/library/play-status';
 import { STORES } from '@/lib/library/stores';
 
@@ -24,11 +26,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   };
 }
 
-/** O que a página pública manda para o navegador: sem horas jogadas. */
-function publicView(g: UnifiedGame): UnifiedGame {
-  return { ...g, playtimeMinutes: null, playtimeRecent: null };
-}
-
 export default async function PublicLibraryPage({ params, searchParams }: Params) {
   const user = await publicProfileUser((await params).slug);
   if (!user) notFound();
@@ -38,13 +35,17 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
   const multiStore = filtro === 'varias-lojas';
   const status = parseStatusFilter(statusParam);
 
-  const all = (await loadLibrary(user.id)).map(publicView);
+  const all = await loadLibrary(user.id);
   const genres = genreCounts(all);
   const genre = genero && genres.some((g) => g.genre === genero) ? genero : null;
   const games = sortGames(filterGames(all, { query: q, genre: genre ?? undefined, multiStore, status: status ?? undefined }), sort);
   const counts = countByStore(all);
   const storesUsed = STORES.filter((s) => counts[s] > 0);
   const nf = new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US');
+  const totalHours = Math.round(all.reduce((sum, g) => sum + (g.playtimeMinutes ?? 0), 0) / 60);
+  const rated = all
+    .filter((g) => g.userScore !== null)
+    .sort((a, b) => b.userScore! - a.userScore! || (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || a.title.localeCompare(b.title));
 
   return (
     <div className="mx-auto max-w-7xl px-5 pb-20 sm:px-8">
@@ -75,9 +76,44 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
               ))}
             </span>
           </p>
+          <p className="mt-1 text-sm text-dust">
+            {[totalHours > 0 ? t.publicHours.replace('{n}', nf.format(totalHours)) : null, t.publicRatedCount.replace('{n}', nf.format(rated.length))]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         </div>
       </section>
 
+      <section aria-labelledby="ratings-heading" className="mb-14">
+        <h2 id="ratings-heading" className="mb-4 text-2xl font-bold tracking-tight [font-stretch:90%]">
+          {t.publicRatings}
+        </h2>
+        {rated.length === 0 ? (
+          <p className="text-dust">{t.publicNoRatings}</p>
+        ) : (
+          <ul className="-mx-5 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0">
+            {rated.slice(0, 30).map((g) => {
+              const hours = g.playtimeMinutes === null ? null : Math.round(g.playtimeMinutes / 60);
+              return (
+                <li key={g.key} className="w-36 shrink-0 snap-start sm:w-40">
+                  <div className="relative aspect-[2/3] overflow-hidden rounded-[10px] bg-plank ring-1 ring-seam">
+                    <Cover title={g.title} coverUrl={g.coverUrl} />
+                    <span
+                      className={`absolute top-2 right-2 rounded-lg bg-shelf/85 px-2 py-0.5 text-lg font-bold tabular-nums shadow-md shadow-black/50 ring-1 ring-white/10 backdrop-blur-sm ${scoreTone(g.userScore! * 10)}`}
+                    >
+                      {g.userScore}
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-1 text-sm font-medium">{g.title}</p>
+                  <p className="text-xs text-dust">{hours === null ? t.ratingNoHours : hours < 1 ? t.ratingUnderHour : t.ratingHours.replace('{n}', nf.format(hours))}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <h2 className="mb-4 text-2xl font-bold tracking-tight [font-stretch:90%]">{t.publicLibrary}</h2>
       <form role="search" className="mb-6 flex flex-wrap gap-2">
         {sort !== 'nome' && <input type="hidden" name="ordem" value={sort} />}
         {genre && <input type="hidden" name="genero" value={genre} />}

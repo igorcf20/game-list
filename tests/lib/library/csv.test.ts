@@ -17,15 +17,16 @@ const g = (over: Partial<UnifiedGame> = {}): UnifiedGame => ({
   igdbId: null,
   similarIds: [],
   status: null,
+  userScore: null,
   details: { criticRating: 93, criticCount: 41, userRating: 90, userCount: 10, year: 2020, genres: ['Indie', 'RPG'], steam: { positive: 97, total: 100 } },
   ...over,
 });
 
 test('cabeçalho no idioma, BOM e linha com notas e links', () => {
-  const csv = libraryCsv([g({ status: 'FINISHED', playtimeMinutes: 90 })], 'pt');
+  const csv = libraryCsv([g({ status: 'FINISHED', playtimeMinutes: 90, userScore: 9 })], 'pt');
   expect(csv.startsWith('﻿Jogo,Lojas,Nota da crítica')).toBe(true);
   const line = csv.trim().split('\r\n')[1];
-  expect(line).toBe('Hades,Steam + Epic,93,90,97,100,2020,Indie / RPG,Terminei,1.5,https://store.steampowered.com/app/1145360/,,https://store.epicgames.com/p/hades,');
+  expect(line).toBe('Hades,Steam + Epic,93,90,97,100,2020,Indie / RPG,Terminei,1.5,9,https://store.steampowered.com/app/1145360/,,https://store.epicgames.com/p/hades,');
   expect(libraryCsv([], 'en').startsWith('﻿Game,Stores,Critic score')).toBe(true);
 });
 

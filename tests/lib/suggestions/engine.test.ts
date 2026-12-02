@@ -3,7 +3,7 @@ import type { UnifiedGame } from '@/lib/library/query';
 import { buildSuggestions, candidateIds } from '@/lib/suggestions/engine';
 
 let n = 0;
-function owned(title: string, o: { hours?: number | null; recent?: number; genres?: string[]; critic?: number | null; igdbId?: number; similar?: number[]; status?: PlayStatus } = {}): UnifiedGame {
+function owned(title: string, o: { hours?: number | null; recent?: number; genres?: string[]; critic?: number | null; igdbId?: number; similar?: number[]; status?: PlayStatus; score?: number } = {}): UnifiedGame {
   n += 1;
   return {
     key: `k${n}`,
@@ -18,6 +18,7 @@ function owned(title: string, o: { hours?: number | null; recent?: number; genre
     igdbId: o.igdbId ?? null,
     similarIds: o.similar ?? [],
     status: o.status ?? null,
+    userScore: o.score ?? null,
     details: { criticRating: o.critic ?? null, criticCount: null, userRating: null, userCount: null, year: null, genres: o.genres ?? [], steam: null },
   };
 }
@@ -127,4 +128,14 @@ test('jogo abandonado não puxa parecidos', () => {
   const lib = [owned('Hades', { hours: 100, igdbId: 1, similar: [10], status: 'ABANDONED' }), owned('Celeste', { hours: 1, igdbId: 2, similar: [11] })];
   const s = buildSuggestions(lib, [catalogGame(10, 'Bastion'), catalogGame(11, 'Super Meat Boy')]);
   expect(s.discover.map((d) => d.title)).toEqual(['Super Meat Boy']);
+});
+
+test('a nota do jogador puxa o gosto: gênero de jogo com nota alta vem primeiro', () => {
+  const lib = [
+    owned('A', { hours: null, genres: ['Puzzle'], score: 10 }),
+    owned('B', { hours: null, genres: ['Shooter'], score: 2 }),
+    owned('C', { hours: null, genres: ['Shooter'] }),
+    owned('D', { hours: null, genres: ['Puzzle'] }),
+  ];
+  expect(buildSuggestions(lib, []).topGenres[0]).toBe('Puzzle');
 });

@@ -33,6 +33,8 @@ export type UnifiedGame = {
   similarIds: number[];
   /** Status que o usuário marcou (Quero jogar, Jogando...). */
   status: PlayStatus | null;
+  /** Nota que o próprio jogador deu (1 a 10). */
+  userScore: number | null;
 };
 
 type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set<string> };
@@ -90,6 +92,7 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
         igdbId: game?.id ?? null,
         similarIds: game?.similarIds ?? [],
         status: strongestStatus(g.items.map((e) => e.playStatus)),
+        userScore: maxKnown(g.items.map((e) => e.userScore)),
         details: {
           criticRating: game?.criticRating != null ? Math.round(game.criticRating) : null,
           criticCount: game?.criticRatingCount ?? null,
@@ -102,6 +105,11 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+function maxKnown(values: (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v !== null);
+  return known.length ? Math.max(...known) : null;
 }
 
 function sumKnown(values: (number | null)[]): number | null {
@@ -123,7 +131,7 @@ export function filterGames(games: UnifiedGame[], opts: FilterOpts): UnifiedGame
   );
 }
 
-export const SORT_KEYS = ['nome', 'critica', 'steam', 'ano', 'recentes'] as const;
+export const SORT_KEYS = ['nome', 'minha-nota', 'critica', 'steam', 'ano', 'recentes', 'horas'] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 export function parseSort(raw: string | undefined): SortKey {
@@ -150,6 +158,8 @@ export function sortGames(games: UnifiedGame[], key: SortKey): UnifiedGame[] {
     };
   const cmp: Record<SortKey, (a: UnifiedGame, b: UnifiedGame) => number> = {
     nome: byTitle,
+    'minha-nota': desc((g) => g.userScore),
+    horas: desc((g) => g.playtimeMinutes),
     critica: desc((g) => g.details.criticRating),
     steam: desc(steamPct, (g) => g.details.steam?.total ?? 0),
     ano: desc((g) => g.details.year),

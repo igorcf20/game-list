@@ -7,7 +7,7 @@ function entry(
   store: Store,
   title: string,
   coverUrl: string | null = null,
-  extra: { game?: Game; groupKey?: string; status?: PlayStatus } = {},
+  extra: { game?: Game; groupKey?: string; status?: PlayStatus; score?: number; minutes?: number } = {},
 ): EntryWithGame {
   n += 1;
   return {
@@ -19,13 +19,15 @@ function entry(
     normalizedTitle: normalizeTitle(title),
     coverUrl,
     storeUrl: null,
-    playtimeMinutes: null,
+    playtimeMinutes: extra.minutes ?? null,
     playtimeRecent: null,
     addedAt: new Date(0),
     igdbId: extra.game?.id ?? null,
     game: extra.game ?? null,
     groupKey: extra.groupKey ?? null,
     playStatus: extra.status ?? null,
+    userScore: extra.score ?? null,
+    scoredAt: extra.score ? new Date(0) : null,
   };
 }
 

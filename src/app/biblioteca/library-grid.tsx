@@ -14,7 +14,7 @@ import type { Locale } from '@/i18n/locale';
 import { genreLabel } from '@/i18n/genres';
 import { steamRatingKey } from '@/lib/steam/rating';
 import { metacriticSearch } from '@/lib/library/links';
-import { groupGames, setStatus } from './actions';
+import { groupGames, setScore, setStatus } from './actions';
 
 // Bibliotecas grandes (milhares de jogos) entram aos poucos para a página abrir rápido.
 const PAGE_SIZE = 120;
@@ -69,6 +69,8 @@ export function LibraryGrid({
             criticRating={g.details.criticRating}
             criticLabel={g.details.criticRating === null ? '' : t.criticBadge.replace('{n}', String(g.details.criticRating))}
             status={g.status}
+            userScore={g.userScore}
+            userScoreLabel={g.userScore === null ? '' : (readOnly ? `${t.ownerScore}: ${g.userScore}` : t.myScoreBadge.replace('{n}', String(g.userScore)))}
             statusLabel={g.status ? t[`status_${g.status}`] : undefined}
             onOpen={() => setOpenKey(g.key)}
           />
@@ -152,6 +154,22 @@ function GameDialog({
       router.refresh();
     });
   };
+  const [score, setLocalScore] = useState<number | null>(game.userScore);
+  const [scoreFailed, setScoreFailed] = useState(false);
+  const chooseScore = (next: number | null) => {
+    const before = score;
+    setLocalScore(next);
+    setScoreFailed(false);
+    start(async () => {
+      const res = await setScore(ids, next);
+      if (!res.ok) {
+        setLocalScore(before);
+        setScoreFailed(true);
+        return;
+      }
+      router.refresh();
+    });
+  };
   const hours = game.playtimeMinutes !== null && game.playtimeMinutes >= 60 ? Math.round(game.playtimeMinutes / 60) : null;
   const d = game.details;
   const steamKey = d.steam ? steamRatingKey(d.steam.positive, d.steam.total) : null;
@@ -196,7 +214,12 @@ function GameDialog({
               ))}
             </ul>
           )}
-          {hours !== null && !readOnly && <p className="mt-3 text-sm text-dust">{t.playedHours.replace('{n}', compact.format(hours))}</p>}
+          {hours !== null && <p className="mt-3 text-sm text-dust">{t.playedHours.replace('{n}', compact.format(hours))}</p>}
+          {readOnly && score !== null && (
+            <p className="mt-3 text-sm text-dust">
+              {t.ownerScore}: <span className={`text-lg font-bold tabular-nums ${scoreTone(score * 10)}`}>{score}</span>/10
+            </p>
+          )}
           {readOnly && status && (
             <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium">
               <StatusDot status={status} />
@@ -230,6 +253,39 @@ function GameDialog({
           {statusFailed && (
             <p role="alert" className="mt-2 text-sm text-warn-fg">
               {t.statusFailed}
+            </p>
+          )}
+        </section>
+      )}
+
+      {!readOnly && (
+        <section aria-labelledby="score-heading" className="px-5 pb-5 sm:px-6">
+          <h3 id="score-heading" className="text-sm font-semibold">
+            {t.myScoreHeading}
+          </h3>
+          <p className="text-xs text-dust">{t.myScoreHelp}</p>
+          <div role="group" aria-labelledby="score-heading" className="mt-3 grid grid-cols-10 gap-1">
+            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+              const on = score !== null && n <= score;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={score === n}
+                  aria-label={t.myScoreBadge.replace('{n}', String(n))}
+                  onClick={() => chooseScore(score === n ? null : n)}
+                  className={`h-9 rounded-lg text-sm font-bold tabular-nums transition ${
+                    on ? `bg-plank-hi ring-1 ring-current ${scoreTone(score! * 10)}` : 'bg-shelf/50 text-dust ring-1 ring-seam hover:text-chalk hover:ring-dust'
+                  }`}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+          {scoreFailed && (
+            <p role="alert" className="mt-2 text-sm text-warn-fg">
+              {t.scoreFailed}
             </p>
           )}
         </section>

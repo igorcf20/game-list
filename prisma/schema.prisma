@@ -65,10 +65,15 @@ model LibraryEntry {
   groupKey        String?
   /// Status escolhido pelo usuário; o card inteiro recebe o mesmo valor.
   playStatus      PlayStatus?
+  /// Nota do próprio jogador (1 a 10); o card inteiro recebe o mesmo valor.
+  userScore       Int?
+  /// Quando a nota foi dada ou mudou.
+  scoredAt        DateTime?
 
   @@unique([userId, store, storeGameId])
   @@index([userId, normalizedTitle])
   @@index([store, storeGameId])
+  @@index([userScore])
 }
 
 /// Jogo da IGDB (cache global).

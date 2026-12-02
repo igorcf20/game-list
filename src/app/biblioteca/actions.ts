@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { currentUser } from '@/lib/session';
-import { setGrouping, setPlayStatus, type GroupingAction } from '@/lib/library/grouping';
+import { setGrouping, setPlayStatus, setUserScore, type GroupingAction } from '@/lib/library/grouping';
 import type { PlayStatus } from '@prisma/client';
 import { disablePublicProfile, enablePublicProfile } from '@/lib/library/public-profile';
 
@@ -36,4 +36,15 @@ export async function setPublicProfile(on: boolean): Promise<{ ok: boolean; slug
     console.error('public profile toggle failed', user.id, err);
     return { ok: false, slug: null };
   }
+}
+
+export async function setScore(entryIds: string[], score: number | null): Promise<{ ok: boolean }> {
+  const user = await currentUser();
+  if (!user) return { ok: false };
+  const ok = await setUserScore(user.id, entryIds, score);
+  if (ok) {
+    revalidatePath('/biblioteca');
+    revalidatePath('/ranking');
+  }
+  return { ok };
 }

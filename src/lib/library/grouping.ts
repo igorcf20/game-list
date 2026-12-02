@@ -37,6 +37,24 @@ export async function setPlayStatus(userId: string, entryIds: unknown, status: u
   return true;
 }
 
+export const MIN_SCORE = 1;
+export const MAX_SCORE = 10;
+
+/**
+ * Nota do jogador (1 a 10, inteira) em todas as entradas de um card; null apaga.
+ * Só vale para jogos que a pessoa tem: as entradas precisam ser dela.
+ */
+export async function setUserScore(userId: string, entryIds: unknown, score: unknown, now: Date = new Date()): Promise<boolean> {
+  if (score !== null && !(Number.isInteger(score) && (score as number) >= MIN_SCORE && (score as number) <= MAX_SCORE)) return false;
+  const ids = await ownedIds(userId, entryIds);
+  if (!ids) return false;
+  await db.libraryEntry.updateMany({
+    where: { id: { in: ids }, userId },
+    data: { userScore: score as number | null, scoredAt: score === null ? null : now },
+  });
+  return true;
+}
+
 /** Ids válidos, sem repetição e todos do usuário; senão null. */
 async function ownedIds(userId: string, entryIds: unknown): Promise<string[] | null> {
   if (!Array.isArray(entryIds) || entryIds.length === 0 || entryIds.length > MAX_ENTRIES) return null;
