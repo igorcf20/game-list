@@ -14,6 +14,14 @@ enum Store {
   AMAZON
 }
 
+/// Como o usuário está com o jogo (escolha dele, opcional).
+enum PlayStatus {
+  WANT
+  PLAYING
+  FINISHED
+  ABANDONED
+}
+
 enum SyncStatus {
   OK
   PRIVATE
@@ -26,6 +34,8 @@ model User {
   steamId     String         @unique
   displayName String
   avatarUrl   String?
+  /// Link público da biblioteca (/u/<slug>). Nulo = biblioteca privada.
+  publicSlug  String?        @unique
   createdAt   DateTime       @default(now())
   entries     LibraryEntry[]
   syncs       StoreSync[]
@@ -53,6 +63,8 @@ model LibraryEntry {
   game            Game?    @relation(fields: [igdbId], references: [id], onDelete: SetNull)
   /// Escolha manual do usuário (juntar/separar). Vence o casamento automático.
   groupKey        String?
+  /// Status escolhido pelo usuário; o card inteiro recebe o mesmo valor.
+  playStatus      PlayStatus?
 
   @@unique([userId, store, storeGameId])
   @@index([userId, normalizedTitle])

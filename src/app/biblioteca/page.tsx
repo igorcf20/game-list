@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Store, StoreSync } from '@prisma/client';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/session';
-import { countByStore, filterGames, genreCounts, parseSort, sortGames } from '@/lib/library/query';
+import { countByStatus, countByStore, filterGames, genreCounts, parseSort, sortGames } from '@/lib/library/query';
 import { loadLibrary } from '@/lib/library/load';
 import { LibraryControls } from './library-controls';
 import { STORES, parseStore } from '@/lib/library/stores';
@@ -14,13 +14,17 @@ import { SyncButton } from './sync-button';
 import { DeleteAccountButton } from './delete-account';
 import { LibraryGrid } from './library-grid';
 import { storeStatus, type StoreStatus } from '@/lib/library/status';
+import { parseStatusFilter, statusFilterSlug } from '@/lib/library/play-status';
+import { appUrl } from '@/lib/env';
+import { SharePanel } from './share-panel';
 
-type Search = { q?: string; loja?: string; ordem?: string; genero?: string; filtro?: string };
+type Search = { q?: string; loja?: string; ordem?: string; genero?: string; filtro?: string; status?: string };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const { t, locale } = await getMessages();
-  const { q, loja, ordem, genero, filtro } = await searchParams;
+  const { q, loja, ordem, genero, filtro, status: statusParam } = await searchParams;
+  const status = parseStatusFilter(statusParam);
   const sort = parseSort(ordem);
   const multiStore = filtro === 'varias-lojas';
   const store = parseStore(loja);
@@ -29,7 +33,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const counts = countByStore(all);
   const genres = genreCounts(all);
   const genre = genero && genres.some((g) => g.genre === genero) ? genero : null;
-  const games = sortGames(filterGames(all, { query: q, store, genre: genre ?? undefined, multiStore }), sort);
+  const games = sortGames(filterGames(all, { query: q, store, genre: genre ?? undefined, multiStore, status: status ?? undefined }), sort);
+  const statusCounts = countByStatus(all);
   const multiStoreCount = all.filter((g) => g.stores.length > 1).length;
   const steamSync = syncs.find((s) => s.store === 'STEAM');
   const dateFmt = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' });
@@ -41,6 +46,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
     if (ordem && sort !== 'nome') p.set('ordem', sort);
     if (genre) p.set('genero', genre);
     if (multiStore) p.set('filtro', 'varias-lojas');
+    if (status) p.set('status', statusFilterSlug(status));
     const qs = p.toString();
     return qs ? `/biblioteca?${qs}` : '/biblioteca';
   };
@@ -71,6 +77,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
             {t.connectExtension}
           </Link>
         </div>
+        <SharePanel t={t} base={appUrl()} slug={user.publicSlug} className="mt-6 hidden lg:block" />
       </aside>
 
       <main className="min-w-0 pb-16">
@@ -81,6 +88,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           {sort !== 'nome' && <input type="hidden" name="ordem" value={sort} />}
           {genre && <input type="hidden" name="genero" value={genre} />}
           {multiStore && <input type="hidden" name="filtro" value="varias-lojas" />}
+          {status && <input type="hidden" name="status" value={statusFilterSlug(status)} />}
           <input
             name="q"
             type="search"
@@ -104,13 +112,15 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           genres={genres}
           multiStoreCount={multiStoreCount}
           shown={games.length}
+          status={status}
+          statusCounts={statusCounts}
         />
 
         {games.length === 0 ? (
           <p className="py-24 text-center text-dust">{t.noGames}</p>
         ) : (
           <LibraryGrid
-            key={`${store ?? 'all'}:${q ?? ''}:${sort}:${genre ?? ''}:${multiStore}`}
+            key={`${store ?? 'all'}:${q ?? ''}:${sort}:${genre ?? ''}:${multiStore}:${status ?? ''}`}
             visibleKeys={games.length === all.length && sort === 'nome' ? null : games.map((g) => g.key)}
             all={all}
             t={t}
@@ -119,6 +129,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">
+          <SharePanel t={t} base={appUrl()} slug={user.publicSlug} className="mb-6 lg:hidden" />
           <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
             <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} failedText={t.deleteFailed} />
             <Link href="/privacidade" className="text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk">

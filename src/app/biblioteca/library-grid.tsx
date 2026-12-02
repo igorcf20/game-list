@@ -7,18 +7,35 @@ import type { GroupingAction } from '@/lib/library/grouping';
 import type { Messages } from '@/i18n/messages';
 import { StoreLogo, storeLabel } from '@/components/store-logo';
 import { normalizeTitle } from '@/lib/titles';
-import { Cover, GameCard, scoreTone } from './game-card';
+import { Cover, GameCard, StatusDot, scoreTone } from './game-card';
+import type { PlayStatus } from '@prisma/client';
+import { PLAY_STATUSES } from '@/lib/library/play-status';
 import type { Locale } from '@/i18n/locale';
 import { genreLabel } from '@/i18n/genres';
 import { steamRatingKey } from '@/lib/steam/rating';
 import { metacriticSearch } from '@/lib/library/links';
-import { groupGames } from './actions';
+import { groupGames, setStatus } from './actions';
 
 // Bibliotecas grandes (milhares de jogos) entram aos poucos para a página abrir rápido.
 const PAGE_SIZE = 120;
 
-/** visibleKeys: cards que passam no filtro (null = todos). A lista inteira vem uma vez só, para a busca de "Juntar". */
-export function LibraryGrid({ visibleKeys, all, t, locale }: { visibleKeys: string[] | null; all: UnifiedGame[]; t: Messages; locale: Locale }) {
+/**
+ * visibleKeys: cards que passam no filtro (null = todos). A lista inteira vem uma vez só, para a busca de "Juntar".
+ * readOnly: perfil público, sem juntar/separar nem mudar status.
+ */
+export function LibraryGrid({
+  visibleKeys,
+  all,
+  t,
+  locale,
+  readOnly = false,
+}: {
+  visibleKeys: string[] | null;
+  all: UnifiedGame[];
+  t: Messages;
+  locale: Locale;
+  readOnly?: boolean;
+}) {
   const games = useMemo(() => {
     if (!visibleKeys) return all;
     // Mantém a ordem pedida (nome, nota, ano...).
@@ -51,6 +68,8 @@ export function LibraryGrid({ visibleKeys, all, t, locale }: { visibleKeys: stri
             index={i % PAGE_SIZE}
             criticRating={g.details.criticRating}
             criticLabel={g.details.criticRating === null ? '' : t.criticBadge.replace('{n}', String(g.details.criticRating))}
+            status={g.status}
+            statusLabel={g.status ? t[`status_${g.status}`] : undefined}
             onOpen={() => setOpenKey(g.key)}
           />
         ))}
@@ -66,7 +85,7 @@ export function LibraryGrid({ visibleKeys, all, t, locale }: { visibleKeys: stri
           </button>
         </div>
       )}
-      {open && <GameDialog game={open} all={all} t={t} locale={locale} onClose={() => setOpenKey(null)} />}
+      {open && <GameDialog game={open} all={all} t={t} locale={locale} readOnly={readOnly} onClose={() => setOpenKey(null)} />}
     </>
   );
 }
@@ -76,12 +95,14 @@ function GameDialog({
   all,
   t,
   locale,
+  readOnly,
   onClose,
 }: {
   game: UnifiedGame;
   all: UnifiedGame[];
   t: Messages;
   locale: Locale;
+  readOnly: boolean;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -114,6 +135,24 @@ function GameDialog({
       router.refresh();
     });
   const ids = game.entries.map((e) => e.id);
+  // Status aparece na hora; se o servidor recusar, volta ao que era.
+  const [status, setLocalStatus] = useState<PlayStatus | null>(game.status);
+  const [statusFailed, setStatusFailed] = useState(false);
+  const chooseStatus = (next: PlayStatus | null) => {
+    const before = status;
+    setLocalStatus(next);
+    setStatusFailed(false);
+    start(async () => {
+      const res = await setStatus(ids, next);
+      if (!res.ok) {
+        setLocalStatus(before);
+        setStatusFailed(true);
+        return;
+      }
+      router.refresh();
+    });
+  };
+  const hours = game.playtimeMinutes !== null && game.playtimeMinutes >= 60 ? Math.round(game.playtimeMinutes / 60) : null;
   const d = game.details;
   const steamKey = d.steam ? steamRatingKey(d.steam.positive, d.steam.total) : null;
   const steamPct = d.steam ? Math.round((d.steam.positive / d.steam.total) * 100) : null;
@@ -157,8 +196,44 @@ function GameDialog({
               ))}
             </ul>
           )}
+          {hours !== null && !readOnly && <p className="mt-3 text-sm text-dust">{t.playedHours.replace('{n}', compact.format(hours))}</p>}
+          {readOnly && status && (
+            <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium">
+              <StatusDot status={status} />
+              {t[`status_${status}`]}
+            </p>
+          )}
         </div>
       </div>
+
+      {!readOnly && (
+        <section aria-labelledby="status-heading" className="px-5 pb-5 sm:px-6">
+          <h3 id="status-heading" className="text-sm font-semibold">
+            {t.statusHeading}
+          </h3>
+          <div role="group" aria-labelledby="status-heading" className="mt-3 flex flex-wrap gap-2">
+            {PLAY_STATUSES.map((st) => (
+              <button
+                key={st}
+                type="button"
+                aria-pressed={status === st}
+                onClick={() => chooseStatus(status === st ? null : st)}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm transition ${
+                  status === st ? 'border-glow bg-glow/15 font-semibold text-chalk' : 'border-seam text-dust hover:border-dust hover:text-chalk'
+                }`}
+              >
+                <StatusDot status={st} />
+                {t[`status_${st}`]}
+              </button>
+            ))}
+          </div>
+          {statusFailed && (
+            <p role="alert" className="mt-2 text-sm text-warn-fg">
+              {t.statusFailed}
+            </p>
+          )}
+        </section>
+      )}
 
       <section aria-labelledby="ratings-heading" className="px-5 pb-5 sm:px-6">
         <h3 id="ratings-heading" className="text-sm font-semibold">
@@ -221,90 +296,92 @@ function GameDialog({
             </li>
           ))}
         </ul>
-        {game.manual && <p className="mt-3 text-xs text-dust">{t.manualNote}</p>}
+        {game.manual && !readOnly && <p className="mt-3 text-xs text-dust">{t.manualNote}</p>}
       </section>
 
-      <details className="group border-t border-seam bg-shelf/40" open={failed || undefined}>
-        <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold sm:px-6 [&::-webkit-details-marker]:hidden">
-          {t.organize}
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="text-dust transition group-open:rotate-180">
-            <path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </summary>
-        <div className="space-y-4 px-5 pb-5 sm:px-6">
-          <div>
-            <label htmlFor="merge-search" className="text-sm font-medium">
-              {t.mergeWith}
-            </label>
-            <p className="text-xs text-dust">{t.mergeHelp}</p>
-            <input
-              id="merge-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.mergeSearch}
-              className="mt-2 w-full rounded-xl border border-seam bg-plank px-3 py-2.5 text-sm placeholder:text-dust focus:border-glow focus:outline-none"
-            />
-            {query.trim() && (
-              <ul className="mt-2 space-y-1">
-                {candidates.length === 0 && <li className="py-2 text-sm text-dust">{t.mergeNone}</li>}
-                {candidates.map((c) => (
-                  <li key={c.key} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-plank">
-                    <div className="aspect-[2/3] w-7 shrink-0 overflow-hidden rounded ring-1 ring-seam">
-                      <Cover title={c.title} coverUrl={c.coverUrl} />
-                    </div>
-                    <span className="min-w-0 flex-1 truncate text-sm">{c.title}</span>
-                    <span className="flex gap-1">
-                      {c.stores.map((s) => (
-                        <StoreLogo key={s} store={s} size={18} />
-                      ))}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={pending}
-                      onClick={() => run('merge', [...ids, ...c.entries.map((e) => e.id)])}
-                      className="rounded-lg bg-glow px-3 py-1.5 text-sm font-semibold text-shelf transition hover:brightness-110 disabled:opacity-50"
-                    >
-                      {t.mergeButton}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {(game.entries.length > 1 || game.manual) && (
-            <div className="flex flex-wrap gap-2">
-              {game.entries.length > 1 && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run('split', ids)}
-                  title={t.splitHelp}
-                  className="rounded-xl bg-plank-hi px-4 py-2 text-sm font-medium transition hover:bg-seam disabled:opacity-50"
-                >
-                  {t.splitGame}
-                </button>
-              )}
-              {game.manual && (
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => run('reset', ids)}
-                  className="rounded-xl px-4 py-2 text-sm text-dust underline decoration-seam underline-offset-4 transition hover:text-chalk disabled:opacity-50"
-                >
-                  {t.resetGrouping}
-                </button>
+      {!readOnly && (
+        <details className="group border-t border-seam bg-shelf/40" open={failed || undefined}>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-semibold sm:px-6 [&::-webkit-details-marker]:hidden">
+            {t.organize}
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden className="text-dust transition group-open:rotate-180">
+              <path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <div className="space-y-4 px-5 pb-5 sm:px-6">
+            <div>
+              <label htmlFor="merge-search" className="text-sm font-medium">
+                {t.mergeWith}
+              </label>
+              <p className="text-xs text-dust">{t.mergeHelp}</p>
+              <input
+                id="merge-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t.mergeSearch}
+                className="mt-2 w-full rounded-xl border border-seam bg-plank px-3 py-2.5 text-sm placeholder:text-dust focus:border-glow focus:outline-none"
+              />
+              {query.trim() && (
+                <ul className="mt-2 space-y-1">
+                  {candidates.length === 0 && <li className="py-2 text-sm text-dust">{t.mergeNone}</li>}
+                  {candidates.map((c) => (
+                    <li key={c.key} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-plank">
+                      <div className="aspect-[2/3] w-7 shrink-0 overflow-hidden rounded ring-1 ring-seam">
+                        <Cover title={c.title} coverUrl={c.coverUrl} />
+                      </div>
+                      <span className="min-w-0 flex-1 truncate text-sm">{c.title}</span>
+                      <span className="flex gap-1">
+                        {c.stores.map((s) => (
+                          <StoreLogo key={s} store={s} size={18} />
+                        ))}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => run('merge', [...ids, ...c.entries.map((e) => e.id)])}
+                        className="rounded-lg bg-glow px-3 py-1.5 text-sm font-semibold text-shelf transition hover:brightness-110 disabled:opacity-50"
+                      >
+                        {t.mergeButton}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-          )}
-          {failed && (
-            <p role="alert" className="text-sm text-warn-fg">
-              {t.actionFailed}
-            </p>
-          )}
-        </div>
-      </details>
+
+            {(game.entries.length > 1 || game.manual) && (
+              <div className="flex flex-wrap gap-2">
+                {game.entries.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run('split', ids)}
+                    title={t.splitHelp}
+                    className="rounded-xl bg-plank-hi px-4 py-2 text-sm font-medium transition hover:bg-seam disabled:opacity-50"
+                  >
+                    {t.splitGame}
+                  </button>
+                )}
+                {game.manual && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => run('reset', ids)}
+                    className="rounded-xl px-4 py-2 text-sm text-dust underline decoration-seam underline-offset-4 transition hover:text-chalk disabled:opacity-50"
+                  >
+                    {t.resetGrouping}
+                  </button>
+                )}
+              </div>
+            )}
+            {failed && (
+              <p role="alert" className="text-sm text-warn-fg">
+                {t.actionFailed}
+              </p>
+            )}
+          </div>
+        </details>
+      )}
     </dialog>
   );
 }

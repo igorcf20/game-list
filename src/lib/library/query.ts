@@ -1,6 +1,7 @@
-import type { Game, LibraryEntry, Store } from '@prisma/client';
+import type { Game, LibraryEntry, PlayStatus, Store } from '@prisma/client';
 import { normalizeTitle } from '@/lib/titles';
 import { parseStoreLinks, storePageLink } from './links';
+import { strongestStatus, type StatusFilter } from './play-status';
 
 export type EntryWithGame = LibraryEntry & { game: Game | null };
 export type UnifiedEntry = { id: string; store: Store; title: string; url: string; direct: boolean };
@@ -30,6 +31,8 @@ export type UnifiedGame = {
   playtimeRecent: number | null;
   igdbId: number | null;
   similarIds: number[];
+  /** Status que o usuário marcou (Quero jogar, Jogando...). */
+  status: PlayStatus | null;
 };
 
 type Group = { key: string; manual: boolean; items: EntryWithGame[]; titles: Set<string> };
@@ -86,6 +89,7 @@ export function unifyEntries(entries: EntryWithGame[], steamReviews: Map<string,
         playtimeRecent: sumKnown(g.items.map((e) => e.playtimeRecent)),
         igdbId: game?.id ?? null,
         similarIds: game?.similarIds ?? [],
+        status: strongestStatus(g.items.map((e) => e.playStatus)),
         details: {
           criticRating: game?.criticRating != null ? Math.round(game.criticRating) : null,
           criticCount: game?.criticRatingCount ?? null,
@@ -105,7 +109,7 @@ function sumKnown(values: (number | null)[]): number | null {
   return known.length ? known.reduce((a, b) => a + b, 0) : null;
 }
 
-export type FilterOpts = { query?: string; store?: Store; genre?: string; multiStore?: boolean };
+export type FilterOpts = { query?: string; store?: Store; genre?: string; multiStore?: boolean; status?: StatusFilter };
 
 export function filterGames(games: UnifiedGame[], opts: FilterOpts): UnifiedGame[] {
   const q = opts.query ? normalizeTitle(opts.query) : '';
@@ -114,7 +118,8 @@ export function filterGames(games: UnifiedGame[], opts: FilterOpts): UnifiedGame
       (!q || normalizeTitle(g.title).includes(q) || g.entries.some((e) => normalizeTitle(e.title).includes(q))) &&
       (!opts.store || g.stores.includes(opts.store)) &&
       (!opts.genre || g.details.genres.includes(opts.genre)) &&
-      (!opts.multiStore || g.stores.length > 1),
+      (!opts.multiStore || g.stores.length > 1) &&
+      (!opts.status || (opts.status === 'NONE' ? g.status === null : g.status === opts.status)),
   );
 }
 
@@ -163,5 +168,11 @@ export function genreCounts(games: UnifiedGame[]): { genre: string; count: numbe
 export function countByStore(games: UnifiedGame[]): Record<Store, number> {
   const counts: Record<Store, number> = { STEAM: 0, GOG: 0, EPIC: 0, AMAZON: 0 };
   for (const g of games) for (const s of g.stores) counts[s] += 1;
+  return counts;
+}
+
+export function countByStatus(games: UnifiedGame[]): Record<StatusFilter, number> {
+  const counts: Record<StatusFilter, number> = { WANT: 0, PLAYING: 0, FINISHED: 0, ABANDONED: 0, NONE: 0 };
+  for (const g of games) counts[g.status ?? 'NONE'] += 1;
   return counts;
 }

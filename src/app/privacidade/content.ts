@@ -59,6 +59,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
           'Apagar minha conta, no fim da página da biblioteca, apaga na hora a conta, todos os jogos e todas as conexões de extensão.',
           'Desconectar todas as extensões, na página Conectar extensão, invalida os códigos de conexão.',
           'Para deixar de enviar jogos de uma loja, basta não sincronizar mais ou remover a extensão.',
+          'Sua biblioteca é privada. Se você criar um link público, quem tiver o link vê seus jogos, as notas e os status que você marcou, mas não as horas jogadas. Desligar o link faz ele parar de funcionar na hora.',
         ],
       },
       {
@@ -120,6 +121,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
           'Delete my account, at the bottom of the library page, immediately deletes your account, all games and all extension connections.',
           'Disconnect all extensions, on the Connect extension page, invalidates the connection codes.',
           'To stop sending a store’s games, just stop syncing or remove the extension.',
+          'Your library is private. If you create a public link, anyone with it sees your games, scores and the statuses you set, but not your playtime. Turning the link off stops it working right away.',
         ],
       },
       {
