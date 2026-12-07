@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import type { Messages } from '@/i18n/messages';
 import type { Visibility } from '@/lib/library/public-profile';
 import { DiscordMark } from '@/components/discord-mark';
@@ -36,7 +37,17 @@ export function ProfilePanel({
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState(discordNotice);
+  const router = useRouter();
   const url = slug ? `${base}/u/${slug}` : null;
+
+  // O aviso do Discord vem na URL (?discord=ok); tira da barra para não reaparecer ao recarregar.
+  useEffect(() => {
+    if (!discordNotice) return;
+    const u = new URL(window.location.href);
+    u.searchParams.delete('discord');
+    window.history.replaceState(null, '', u);
+  }, [discordNotice]);
 
   const choose = (v: Visibility) => {
     if (v === visibility) return;
@@ -52,6 +63,8 @@ export function ProfilePanel({
         return;
       }
       setSlug(res.slug);
+      // O painel aparece duas vezes na página (barra lateral e rodapé): a outra cópia recarrega com o valor novo.
+      router.refresh();
     });
   };
   const copy = async () => {
@@ -66,8 +79,10 @@ export function ProfilePanel({
   const unlink = () =>
     start(async () => {
       const res = await unlinkDiscord();
-      if (res.ok) setDiscordName(null);
-      else setFailed(true);
+      if (!res.ok) return setFailed(true);
+      setDiscordName(null);
+      setNotice(null);
+      router.refresh();
     });
 
   return (
@@ -142,9 +157,9 @@ export function ProfilePanel({
             </a>
           </>
         )}
-        {discordNotice && (
-          <p role="status" className={`mt-2 text-xs ${discordNotice === 'ok' ? 'text-good' : 'text-warn-fg'}`}>
-            {t[`discord_${discordNotice}`]}
+        {notice && (
+          <p role="status" className={`mt-2 text-xs ${notice === 'ok' ? 'text-good' : 'text-warn-fg'}`}>
+            {t[`discord_${notice}`]}
           </p>
         )}
       </div>

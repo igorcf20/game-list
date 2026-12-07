@@ -80,6 +80,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           </Link>
         </div>
         <ProfilePanel
+          key={`side:${user.publicSlug}:${user.showHours}:${user.discordUsername}`}
           t={t}
           base={appUrl()}
           slug={user.publicSlug}
@@ -141,6 +142,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
 
         <footer className="mt-20 border-t border-seam pt-6">
           <ProfilePanel
+          key={`foot:${user.publicSlug}:${user.showHours}:${user.discordUsername}`}
           t={t}
           base={appUrl()}
           slug={user.publicSlug}

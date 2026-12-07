@@ -22,8 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RankingPage({ searchParams }: { searchParams: Promise<{ genero?: string }> }) {
   const [user, { t, locale }, { genero }] = await Promise.all([currentUser(), getMessages(), searchParams]);
-  const scored = await db.libraryEntry.findMany({ where: { userScore: { not: null } }, include: { game: true } });
-  const all = buildRanking(scored);
+  const [scored, sharing] = await Promise.all([
+    db.libraryEntry.findMany({ where: { userScore: { not: null } }, include: { game: true } }),
+    db.user.findMany({ where: { showHours: true, publicSlug: { not: null } }, select: { id: true } }),
+  ]);
+  const showsHours = new Set(sharing.map((u) => u.id));
+  const all = buildRanking(scored, (id) => showsHours.has(id));
 
   const genreCount = new Map<string, number>();
   for (const g of all) for (const genre of g.genres) genreCount.set(genre, (genreCount.get(genre) ?? 0) + 1);

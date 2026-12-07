@@ -42,7 +42,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
       {
         heading: 'Cookies',
         body: [
-          'Usamos dois: um para manter você conectado (bg_session) e outro para lembrar o idioma (lang). Ao ligar o Discord, um terceiro (bg_discord_state) dura até 10 minutos para proteger o login. Nenhum é de terceiros.',
+          'Usamos dois: um para manter você conectado (bg_session) e outro para lembrar o idioma (lang). Só enquanto você liga o Discord existe um terceiro (bg_discord_state), que dura até 10 minutos e protege esse login. Nenhum é de terceiros.',
         ],
       },
       {
@@ -108,7 +108,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
       },
       {
         heading: 'Cookies',
-        body: ['We use two: one to keep you signed in (bg_session) and one to remember your language (lang). While linking Discord, a third one (bg_discord_state) lasts up to 10 minutes to protect the login. None is third-party.'],
+        body: ['We use two: one to keep you signed in (bg_session) and one to remember your language (lang). Only while you link Discord is there a third (bg_discord_state), which lasts up to 10 minutes and protects that sign-in. None is third-party.'],
       },
       {
         heading: 'Extension permissions',

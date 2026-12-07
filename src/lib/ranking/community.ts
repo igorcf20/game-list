@@ -12,6 +12,11 @@ export function ratingWeight(minutes: number | null): number {
 export const PRIOR_WEIGHT = 5;
 /** Abaixo disso o jogo aparece numa lista à parte, sem posição no ranking. */
 export const MIN_RATINGS = 3;
+/**
+ * A mediana de horas só aparece com pelo menos tantas pessoas que liberaram as horas no perfil.
+ * Com 1 ou 2, a "mediana" revelaria as horas de alguém que escolheu escondê-las.
+ */
+export const MIN_HOURS_SHOWN = 3;
 const FALLBACK_MEAN = 7;
 
 export type Rating = { userId: string; score: number; minutes: number | null };
@@ -64,7 +69,7 @@ export function scoresOf(scored: EntryWithGame[], userId: string): Map<string, n
  * Ranking a partir das entradas com nota. Agrupa por pessoa com a mesma regra dos cards da
  * biblioteca (uma nota por pessoa por jogo, mesmo que tenha o jogo em duas lojas).
  */
-export function buildRanking(scored: EntryWithGame[]): RankedGame[] {
+export function buildRanking(scored: EntryWithGame[], hoursVisible: (userId: string) => boolean = () => false): RankedGame[] {
   const byUser = new Map<string, EntryWithGame[]>();
   for (const e of scored) if (e.userScore !== null) byUser.set(e.userId, [...(byUser.get(e.userId) ?? []), e]);
 
@@ -120,14 +125,16 @@ export function buildRanking(scored: EntryWithGame[]): RankedGame[] {
         s += rw * r.score;
         w += rw;
       }
-      const hours = g.ratings.flatMap((r) => (r.minutes === null ? [] : [r.minutes / 60])).sort((a, b) => a - b);
+      // Só entra na mediana quem escolheu "Público com horas"; o peso da nota usa as horas de todos
+      // (é só uma faixa e não aparece na tela).
+      const hours = g.ratings.flatMap((r) => (r.minutes === null || !hoursVisible(r.userId) ? [] : [r.minutes / 60])).sort((a, b) => a - b);
       return {
         ...g,
         score: round1((PRIOR_WEIGHT * mean + s) / (PRIOR_WEIGHT + w)),
         average: round1(g.ratings.reduce((a, r) => a + r.score, 0) / g.ratings.length),
         count: g.ratings.length,
         ranked: g.ratings.length >= MIN_RATINGS,
-        medianHours: hours.length ? Math.round(median(hours)) : null,
+        medianHours: hours.length >= MIN_HOURS_SHOWN ? Math.round(median(hours)) : null,
       };
     })
     .sort((a, b) => Number(b.ranked) - Number(a.ranked) || b.score - a.score || b.count - a.count || a.title.localeCompare(b.title));

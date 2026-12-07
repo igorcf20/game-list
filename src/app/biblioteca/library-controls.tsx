@@ -47,6 +47,7 @@ export function LibraryControls({
   status,
   statusCounts,
   showExport = true,
+  hideHoursSort = false,
 }: {
   t: Messages;
   locale: Locale;
@@ -59,6 +60,8 @@ export function LibraryControls({
   status: StatusFilter | null;
   statusCounts: Record<StatusFilter, number>;
   showExport?: boolean;
+  /** Perfil público sem horas: ordenar por horas não faria nada. */
+  hideHoursSort?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -95,7 +98,7 @@ export function LibraryControls({
           }
           className={selectClass}
         >
-          {SORT_KEYS.map((k) => (
+          {SORT_KEYS.filter((k) => !(hideHoursSort && k === "horas")).map((k) => (
             <option key={k} value={k}>
               {t.sortLabel}: {t[`sort_${k}`]}
             </option>

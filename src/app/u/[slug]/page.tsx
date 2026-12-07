@@ -33,7 +33,7 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
   if (!user) notFound();
   const { t, locale } = await getMessages();
   const { q, ordem, genero, filtro, status: statusParam } = await searchParams;
-  const sort = parseSort(ordem);
+  const sort = parseSort(ordem === 'horas' && !user.showHours ? undefined : ordem);
   const multiStore = filtro === 'varias-lojas';
   const status = parseStatusFilter(statusParam);
 
@@ -162,6 +162,7 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
         status={status}
         statusCounts={countByStatus(all)}
         showExport={false}
+        hideHoursSort={!user.showHours}
       />
 
       {games.length === 0 ? (

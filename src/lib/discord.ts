@@ -15,7 +15,7 @@ export function discordCredsFromEnv(env: NodeJS.ProcessEnv = process.env): Disco
 
 /** Login do Discord só com o escopo "identify": id, nome e avatar. Nada de servidores, e-mail ou mensagens. */
 export function discordAuthUrl(clientId: string, redirectUri: string, state: string): string {
-  const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify', state, prompt: 'none' });
+  const p = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', scope: 'identify', state });
   return `https://discord.com/oauth2/authorize?${p}`;
 }
 

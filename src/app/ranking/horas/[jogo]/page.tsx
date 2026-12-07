@@ -15,16 +15,39 @@ export const dynamic = 'force-dynamic';
 const TOP = 100;
 type Params = { params: Promise<{ jogo: string }> };
 
-/** Só as entradas que podem ser deste jogo: as casadas com ele e as sem casamento com o mesmo nome. */
+/**
+ * Carrega só as entradas que podem ser deste jogo, com a mesma regra da lista de jogos
+ * (keyResolver): as casadas com ele e as sem casamento cujo nome bate com o jogo ou com
+ * o nome de loja de alguma entrada casada.
+ */
 async function loadBoard(rawKey: string) {
-  const key = decodeURIComponent(rawKey);
+  let key: string;
+  try {
+    key = decodeURIComponent(rawKey);
+  } catch {
+    return null;
+  }
+  if (key.length > 302) return null;
+
+  // Um nome que alguém tem casado com a IGDB fica no ranking do jogo da IGDB (o link do painel usa o nome).
+  if (key.startsWith('t:')) {
+    const matched = await db.libraryEntry.findFirst({
+      where: { AND: [HOURS_WHERE, { normalizedTitle: key.slice(2), igdbId: { not: null } }] },
+      select: { igdbId: true },
+    });
+    if (matched?.igdbId) key = `igdb:${matched.igdbId}`;
+  }
+
   let match: Prisma.LibraryEntryWhereInput;
   const igdb = /^igdb:(\d{1,10})$/.exec(key);
   if (igdb) {
-    const game = await db.game.findUnique({ where: { id: Number(igdb[1]) }, select: { id: true, name: true } });
+    const id = Number(igdb[1]);
+    const game = await db.game.findUnique({ where: { id }, select: { name: true } });
     if (!game) return null;
-    match = { OR: [{ igdbId: game.id }, { igdbId: null, normalizedTitle: normalizeTitle(game.name) }] };
-  } else if (key.startsWith('t:') && key.length <= 302) {
+    const storeTitles = await db.libraryEntry.findMany({ where: { AND: [HOURS_WHERE, { igdbId: id }] }, select: { normalizedTitle: true }, distinct: ['normalizedTitle'] });
+    const titles = [...new Set([normalizeTitle(game.name), ...storeTitles.map((e) => e.normalizedTitle)])];
+    match = { OR: [{ igdbId: id }, { igdbId: null, normalizedTitle: { in: titles } }] };
+  } else if (key.startsWith('t:')) {
     match = { normalizedTitle: key.slice(2) };
   } else return null;
   const entries = await db.libraryEntry.findMany({ where: { AND: [HOURS_WHERE, match] }, include: { game: true, user: { select: HOURS_USER_SELECT } } });
