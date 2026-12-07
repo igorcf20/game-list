@@ -11,6 +11,8 @@ import { publicProfileUser } from '@/lib/library/public-profile';
 import { countByStatus, countByStore, filterGames, genreCounts, parseSort, sortGames } from '@/lib/library/query';
 import { Cover } from '@/app/biblioteca/game-card';
 import { scoreTone } from '@/lib/library/score';
+import { DiscordMark } from '@/components/discord-mark';
+import { discordProfileUrl } from '@/lib/discord';
 import { parseStatusFilter, statusFilterSlug } from '@/lib/library/play-status';
 import { STORES } from '@/lib/library/stores';
 
@@ -35,7 +37,9 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
   const multiStore = filtro === 'varias-lojas';
   const status = parseStatusFilter(statusParam);
 
-  const all = await loadLibrary(user.id);
+  // Sem permissão para mostrar horas, elas nem saem do servidor (o painel do jogo roda no navegador).
+  const library = await loadLibrary(user.id);
+  const all = user.showHours ? library : library.map((g) => ({ ...g, playtimeMinutes: null, playtimeRecent: null }));
   const genres = genreCounts(all);
   const genre = genero && genres.some((g) => g.genre === genero) ? genero : null;
   const games = sortGames(filterGames(all, { query: q, genre: genre ?? undefined, multiStore, status: status ?? undefined }), sort);
@@ -76,6 +80,22 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
               ))}
             </span>
           </p>
+          {user.discordId && user.discordUsername && (
+            <a
+              href={discordProfileUrl(user.discordId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#5865F2]/15 px-2.5 py-1 text-sm font-medium text-chalk ring-1 ring-[#5865F2]/40 transition hover:bg-[#5865F2]/25"
+            >
+              {user.discordAvatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.discordAvatar} alt="" className="size-5 rounded-full" />
+              ) : (
+                <DiscordMark size={16} className="text-[#8c95f5]" />
+              )}
+              {t.discordOnProfile.replace('{name}', user.discordUsername)}
+            </a>
+          )}
           <p className="mt-1 text-sm text-dust">
             {[totalHours > 0 ? t.publicHours.replace('{n}', nf.format(totalHours)) : null, t.publicRatedCount.replace('{n}', nf.format(rated.length))]
               .filter(Boolean)
@@ -105,7 +125,7 @@ export default async function PublicLibraryPage({ params, searchParams }: Params
                     </span>
                   </div>
                   <p className="mt-2 line-clamp-1 text-sm font-medium">{g.title}</p>
-                  <p className="text-xs text-dust">{hours === null ? t.ratingNoHours : hours < 1 ? t.ratingUnderHour : t.ratingHours.replace('{n}', nf.format(hours))}</p>
+                  <p className="text-xs text-dust">{!user.showHours ? null : hours === null ? t.ratingNoHours : hours < 1 ? t.ratingUnderHour : t.ratingHours.replace('{n}', nf.format(hours))}</p>
                 </li>
               );
             })}

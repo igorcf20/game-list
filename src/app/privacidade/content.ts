@@ -34,6 +34,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
         body: [
           'Steam Web API, para buscar os jogos do seu perfil. O perfil precisa ter os jogos visíveis.',
           'IGDB (da Twitch), para reconhecer o mesmo jogo em lojas diferentes. Enviamos só nomes e códigos de jogos, nunca dados sobre você.',
+          'Discord, só se você pedir para ligar sua conta de lá.',
           'A empresa que hospeda o site e o banco de dados, que guarda os dados acima.',
           'Não vendemos nem compartilhamos seus dados com mais ninguém. Não usamos anúncios nem ferramentas de rastreamento.',
         ],
@@ -41,7 +42,7 @@ export const privacy: Record<Locale, PrivacyContent> = {
       {
         heading: 'Cookies',
         body: [
-          'Usamos dois: um para manter você conectado (bg_session) e outro para lembrar o idioma (lang). Nenhum é de terceiros.',
+          'Usamos dois: um para manter você conectado (bg_session) e outro para lembrar o idioma (lang). Ao ligar o Discord, um terceiro (bg_discord_state) dura até 10 minutos para proteger o login. Nenhum é de terceiros.',
         ],
       },
       {
@@ -59,7 +60,8 @@ export const privacy: Record<Locale, PrivacyContent> = {
           'Apagar minha conta, no fim da página da biblioteca, apaga na hora a conta, todos os jogos e todas as conexões de extensão.',
           'Desconectar todas as extensões, na página Conectar extensão, invalida os códigos de conexão.',
           'Para deixar de enviar jogos de uma loja, basta não sincronizar mais ou remover a extensão.',
-          'Sua biblioteca é privada. Se você criar um link público, quem tiver o link vê seu nome da Steam, seus jogos, as horas jogadas, as notas que você deu e os status. Desligar o link faz ele parar de funcionar na hora.',
+          'Seu perfil começa oculto. Você escolhe na biblioteca entre Oculto, Público sem horas (quem tiver o link vê seu nome da Steam, jogos, notas e status) e Público com horas (mostra também as horas jogadas e coloca você no ranking de horas de cada jogo, com seu nome e avatar da Steam). Voltar para Oculto tira tudo do ar na hora.',
+          'Se você ligar o Discord, guardamos só o id, o nome e o avatar da conta, para mostrar no seu perfil público. O site pede apenas o escopo "identify": não vê seus servidores, mensagens nem e-mail, e não guarda o acesso. Desligar apaga esses dados.',
           'As notas que você dá entram no ranking do site junto com as horas jogadas, sem seu nome: o ranking só mostra a nota final, quantas pessoas avaliaram e a mediana de horas.',
         ],
       },
@@ -99,13 +101,14 @@ export const privacy: Record<Locale, PrivacyContent> = {
         body: [
           'Steam Web API, to fetch the games on your profile. Your profile needs its games set to visible.',
           'IGDB (by Twitch), to recognize the same game across stores. We send only game names and IDs, never anything about you.',
+          'Discord, only if you ask to link your account there.',
           'The company that hosts the site and database, which stores the data above.',
           "We don't sell or share your data with anyone else. We don't use ads or tracking tools.",
         ],
       },
       {
         heading: 'Cookies',
-        body: ['We use two: one to keep you signed in (bg_session) and one to remember your language (lang). Neither is third-party.'],
+        body: ['We use two: one to keep you signed in (bg_session) and one to remember your language (lang). While linking Discord, a third one (bg_discord_state) lasts up to 10 minutes to protect the login. None is third-party.'],
       },
       {
         heading: 'Extension permissions',
@@ -122,7 +125,8 @@ export const privacy: Record<Locale, PrivacyContent> = {
           'Delete my account, at the bottom of the library page, immediately deletes your account, all games and all extension connections.',
           'Disconnect all extensions, on the Connect extension page, invalidates the connection codes.',
           'To stop sending a store’s games, just stop syncing or remove the extension.',
-          'Your library is private. If you create a public link, anyone with it sees your Steam name, games, hours played, the scores you gave and your statuses. Turning the link off stops it working right away.',
+          'Your profile starts hidden. In the library you choose Hidden, Public without hours (anyone with the link sees your Steam name, games, scores and statuses) or Public with hours (also shows your hours played and puts you in each game’s hours ranking, with your Steam name and avatar). Switching back to Hidden takes it all down right away.',
+          'If you link Discord, we keep only the account id, name and avatar, to show on your public profile. The site asks only for the "identify" scope: it can’t see your servers, messages or email, and it doesn’t keep access. Unlinking deletes this data.',
           'Your scores go into the site ranking along with your hours played, without your name: the ranking only shows the final score, how many people rated and the median hours.',
         ],
       },

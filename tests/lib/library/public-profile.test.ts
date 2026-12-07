@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { disablePublicProfile, enablePublicProfile, isSlug, newSlug, publicProfileUser } from '@/lib/library/public-profile';
+import { disablePublicProfile, enablePublicProfile, isSlug, newSlug, publicProfileUser, setVisibility, visibilityOf } from '@/lib/library/public-profile';
 import { makeUser, resetDb } from '../../helpers/db';
 
 beforeEach(resetDb);
@@ -27,4 +27,18 @@ test('ligar mantém o mesmo link; desligar e ligar de novo troca o link', async 
 test('código inválido nem chega ao banco', async () => {
   expect(await publicProfileUser('')).toBeNull();
   expect(await publicProfileUser('x'.repeat(500))).toBeNull();
+});
+
+test('três níveis: oculto, público sem horas, público com horas', async () => {
+  const u = await makeUser();
+  const state = async () => visibilityOf(await db.user.findUniqueOrThrow({ where: { id: u.id } }));
+  expect(await state()).toBe('hidden');
+  const slug = await setVisibility(u.id, 'public-hours');
+  expect(await state()).toBe('public-hours');
+  expect(await setVisibility(u.id, 'public')).toBe(slug); // mesmo link
+  expect(await state()).toBe('public');
+  expect(await setVisibility(u.id, 'hidden')).toBeNull();
+  expect(await state()).toBe('hidden');
+  expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).showHours).toBe(false);
+  await expect(setVisibility(u.id, 'todo-mundo')).rejects.toThrow();
 });

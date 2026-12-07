@@ -16,14 +16,16 @@ import { LibraryGrid } from './library-grid';
 import { storeStatus, type StoreStatus } from '@/lib/library/status';
 import { parseStatusFilter, statusFilterSlug } from '@/lib/library/play-status';
 import { appUrl } from '@/lib/env';
-import { SharePanel } from './share-panel';
+import { ProfilePanel, type DiscordNotice } from './profile-panel';
+import { visibilityOf } from '@/lib/library/public-profile';
 
-type Search = { q?: string; loja?: string; ordem?: string; genero?: string; filtro?: string; status?: string };
+type Search = { q?: string; loja?: string; ordem?: string; genero?: string; filtro?: string; status?: string; discord?: string };
 
 export default async function LibraryPage({ searchParams }: { searchParams: Promise<Search> }) {
   const user = await requireUser();
   const { t, locale } = await getMessages();
-  const { q, loja, ordem, genero, filtro, status: statusParam } = await searchParams;
+  const { q, loja, ordem, genero, filtro, status: statusParam, discord } = await searchParams;
+  const discordNotice = (['ok', 'erro', 'em-uso', 'indisponivel'] as const).find((d) => d === discord) ?? null;
   const status = parseStatusFilter(statusParam);
   const sort = parseSort(ordem);
   const multiStore = filtro === 'varias-lojas';
@@ -77,7 +79,16 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
             {t.connectExtension}
           </Link>
         </div>
-        <SharePanel t={t} base={appUrl()} slug={user.publicSlug} className="mt-6 hidden lg:block" />
+        <ProfilePanel
+          t={t}
+          base={appUrl()}
+          slug={user.publicSlug}
+          visibility={visibilityOf(user)}
+          discordName={user.discordUsername}
+          discordNotice={discordNotice as DiscordNotice | null}
+          idPrefix="side"
+          className="mt-6 hidden lg:block"
+        />
       </aside>
 
       <main className="min-w-0 pb-16">
@@ -129,7 +140,16 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         )}
 
         <footer className="mt-20 border-t border-seam pt-6">
-          <SharePanel t={t} base={appUrl()} slug={user.publicSlug} className="mb-6 lg:hidden" />
+          <ProfilePanel
+          t={t}
+          base={appUrl()}
+          slug={user.publicSlug}
+          visibility={visibilityOf(user)}
+          discordName={user.discordUsername}
+          discordNotice={discordNotice as DiscordNotice | null}
+          idPrefix="foot"
+          className="mb-6 lg:hidden"
+        />
           <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
             <DeleteAccountButton label={t.deleteAccount} confirmText={t.deleteConfirm} failedText={t.deleteFailed} />
             <Link href="/privacidade" className="text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk">

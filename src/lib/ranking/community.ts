@@ -41,7 +41,7 @@ export function rankingKey(igdbId: number | null, title: string): string {
 }
 
 /** Jogo sem casamento na IGDB entra no mesmo jogo de quem casou, se o nome for igual. */
-function keyResolver(scored: EntryWithGame[]) {
+export function keyResolver(scored: EntryWithGame[]) {
   const igdbByTitle = new Map<string, number>();
   for (const e of scored)
     if (e.game) {
