@@ -32,10 +32,37 @@ export async function enablePublicProfile(userId: string): Promise<string> {
 
 /** Desliga o link. Ligar de novo gera outro código, então o link antigo para de funcionar. */
 export async function disablePublicProfile(userId: string): Promise<void> {
-  await db.user.update({ where: { id: userId }, data: { publicSlug: null } });
+  await db.user.update({ where: { id: userId }, data: { publicSlug: null, showHours: false } });
+}
+
+export const VISIBILITIES = ['hidden', 'public', 'public-hours'] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+
+export function visibilityOf(user: { publicSlug: string | null; showHours: boolean }): Visibility {
+  if (!user.publicSlug) return 'hidden';
+  return user.showHours ? 'public-hours' : 'public';
+}
+
+/**
+ * Oculto: sem link, fora do ranking de horas. Público: perfil sem horas.
+ * Público com horas: perfil com horas e entra no ranking de horas por jogo.
+ * Devolve o código do link (null quando oculto).
+ */
+export async function setVisibility(userId: string, v: unknown): Promise<string | null> {
+  if (!(VISIBILITIES as readonly unknown[]).includes(v)) throw new Error('visibilidade inválida');
+  if (v === 'hidden') {
+    await db.user.update({ where: { id: userId }, data: { publicSlug: null, showHours: false } });
+    return null;
+  }
+  const slug = await enablePublicProfile(userId);
+  await db.user.update({ where: { id: userId }, data: { showHours: v === 'public-hours' } });
+  return slug;
 }
 
 export async function publicProfileUser(slug: string) {
   if (!isSlug(slug)) return null;
-  return db.user.findUnique({ where: { publicSlug: slug }, select: { id: true, displayName: true, avatarUrl: true } });
+  return db.user.findUnique({
+    where: { publicSlug: slug },
+    select: { id: true, displayName: true, avatarUrl: true, showHours: true, discordId: true, discordUsername: true, discordAvatar: true },
+  });
 }

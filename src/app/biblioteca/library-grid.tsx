@@ -14,6 +14,7 @@ import type { Locale } from '@/i18n/locale';
 import { genreLabel } from '@/i18n/genres';
 import { steamRatingKey } from '@/lib/steam/rating';
 import { metacriticSearch } from '@/lib/library/links';
+import { rankingKey } from '@/lib/ranking/community';
 import { groupGames, setScore, setStatus } from './actions';
 
 // Bibliotecas grandes (milhares de jogos) entram aos poucos para a página abrir rápido.
@@ -323,6 +324,12 @@ function GameDialog({
         >
           {t.metacritic}
           <ExternalIcon />
+        </a>
+        <a
+          href={`/ranking/horas/${encodeURIComponent(rankingKey(game.igdbId, game.title))}`}
+          className="mt-3 ml-5 inline-flex items-center text-sm text-dust underline decoration-seam underline-offset-4 hover:text-chalk"
+        >
+          {t.hoursSeeBoard}
         </a>
       </section>
 

@@ -36,6 +36,12 @@ model User {
   avatarUrl   String?
   /// Link público da biblioteca (/u/<slug>). Nulo = biblioteca privada.
   publicSlug  String?        @unique
+  /// Perfil público mostra as horas jogadas e entra no ranking de horas. Só vale com publicSlug.
+  showHours   Boolean        @default(false)
+  /// Conta do Discord ligada (só id, nome e avatar; nenhum token fica guardado).
+  discordId       String?    @unique
+  discordUsername String?
+  discordAvatar   String?
   createdAt   DateTime       @default(now())
   entries     LibraryEntry[]
   syncs       StoreSync[]

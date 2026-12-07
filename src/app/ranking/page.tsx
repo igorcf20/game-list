@@ -6,8 +6,7 @@ import { getMessages } from '@/i18n/server';
 import type { Messages } from '@/i18n/messages';
 import type { Locale } from '@/i18n/locale';
 import { genreLabel } from '@/i18n/genres';
-import { AppHeader } from '@/components/app-header';
-import { LanguageSwitch } from '@/app/language-switch';
+import { RankingHeader, RankingTabs } from './ranking-shell';
 import { Cover } from '@/app/biblioteca/game-card';
 import { scoreTone } from '@/lib/library/score';
 import { buildRanking, scoresOf, type RankedGame } from '@/lib/ranking/community';
@@ -23,8 +22,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RankingPage({ searchParams }: { searchParams: Promise<{ genero?: string }> }) {
   const [user, { t, locale }, { genero }] = await Promise.all([currentUser(), getMessages(), searchParams]);
-  const scored = await db.libraryEntry.findMany({ where: { userScore: { not: null } }, include: { game: true } });
-  const all = buildRanking(scored);
+  const [scored, sharing] = await Promise.all([
+    db.libraryEntry.findMany({ where: { userScore: { not: null } }, include: { game: true } }),
+    db.user.findMany({ where: { showHours: true, publicSlug: { not: null } }, select: { id: true } }),
+  ]);
+  const showsHours = new Set(sharing.map((u) => u.id));
+  const all = buildRanking(scored, (id) => showsHours.has(id));
 
   const genreCount = new Map<string, number>();
   for (const g of all) for (const genre of g.genres) genreCount.set(genre, (genreCount.get(genre) ?? 0) + 1);
@@ -41,23 +44,10 @@ export default async function RankingPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto max-w-5xl px-5 pb-20 sm:px-8">
-      {user ? (
-        <AppHeader t={t} locale={locale} userName={user.displayName} current="/ranking" />
-      ) : (
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-6">
-          <Link href="/" className="text-2xl font-bold tracking-tight [font-stretch:85%]">
-            {t.appName}
-          </Link>
-          <div className="flex items-center gap-3">
-            <LanguageSwitch current={locale} />
-            <a href="/api/auth/steam" className="rounded-lg bg-glow px-3 py-2 text-sm font-semibold text-shelf transition hover:brightness-110">
-              {t.rankingSignIn}
-            </a>
-          </div>
-        </header>
-      )}
+      <RankingHeader user={user} t={t} locale={locale} />
+      <RankingTabs current="scores" t={t} />
 
-      <section className="mt-6 max-w-3xl">
+      <section className="mt-8 max-w-3xl">
         <h1 className="text-4xl font-bold tracking-tight [font-stretch:85%] sm:text-5xl">{t.rankingTitle}</h1>
         <p className="mt-4 text-lg text-dust">{t.rankingIntro}</p>
         <details className="mt-4 text-sm text-dust">

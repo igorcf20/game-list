@@ -31,7 +31,6 @@ test('uma nota por pessoa por jogo, mesmo com o jogo em duas lojas', () => {
   expect(r).toHaveLength(1);
   expect(r[0].count).toBe(2);
   expect(r[0].average).toBe(8);
-  expect(r[0].medianHours).toBe(10);
 });
 
 test('com menos de 3 avaliações o jogo fica fora das posições', () => {
@@ -64,4 +63,15 @@ test('jogo sem IGDB de uma pessoa conta junto com o mesmo jogo casado de outra',
   const scored = [e('a', 'STEAM', 'Hades', 9, 600, hades), e('b', 'GOG', 'HADES', 7)];
   expect(buildRanking(scored).map((g) => [g.key, g.count])).toEqual([['igdb:1', 2]]);
   expect(scoresOf(scored, 'b')).toEqual(new Map([['igdb:1', 7]]));
+});
+
+test('mediana de horas: só de quem liberou as horas, e só com 3 ou mais pessoas', () => {
+  const rate = (u: string, h: number) => e(u, 'STEAM', 'Hades', 8, h * 60, game(1, 'Hades'));
+  const scored = [rate('a', 10), rate('b', 20), rate('c', 30), rate('escondido', 500)];
+  // Sem ninguém liberando, nada de horas na tela.
+  expect(buildRanking(scored)[0].medianHours).toBeNull();
+  // Duas pessoas liberando ainda não bastam: a mediana revelaria as horas de uma delas.
+  expect(buildRanking(scored, (id) => id === 'a' || id === 'b')[0].medianHours).toBeNull();
+  // Três pessoas: mediana delas; quem esconde as horas não entra.
+  expect(buildRanking(scored, (id) => id !== 'escondido')[0].medianHours).toBe(20);
 });
